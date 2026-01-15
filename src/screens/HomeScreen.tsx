@@ -1,47 +1,26 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
 
 const HomeScreen = () => {
+  console.log('HomeScreen rendering...');
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.text}>
-        Here's Your {''}
-        <Text style={styles.text2}>Domotics AI</Text> Assistant
-      </Text>
-      <Pressable style={styles.button}>
-        <Text>Tap</Text>
+    <View className="flex-1 justify-center items-center bg-red-600">
+      <View className="mb-4">
+        <Text className="text-2xl font-bold text-white text-center">
+          Here's Your Domotics AI Assistant
+        </Text>
+      </View>
+
+      <Pressable className="bg-white px-6 py-3 rounded-xl my-4">
+        <Text className="text-lg font-semibold text-gray-900">Tap Me</Text>
       </Pressable>
-      <ActivityIndicator size="large" color="white" />
+
+      <View className="mt-4">
+        <ActivityIndicator size="large" color="white" />
+      </View>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'crimson',
-  },
-  text: {
-    fontSize: 20,
-
-    color: 'white',
-  },
-  text2: {
-    color: 'white',
-    fontWeight: '600',
-  },
-  button: {
-    backgroundColor: 'white',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
-    marginVertical: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: 20,
-  },
-});
 
 export default HomeScreen;
