@@ -1,16 +1,8 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  SafeAreaView,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  TouchableOpacity,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, Input } from '../../components/ui';
+import { AuthLayout } from '../../components/layouts';
 import { colors, spacing, fontSize, fontFamily } from '../../theme';
 
 type AuthStackParamList = {
@@ -33,76 +25,48 @@ const ForgotPasswordScreen: React.FC<ForgotPasswordScreenProps> = ({ navigation 
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Icon Placeholder */}
-          <View style={styles.iconContainer}>
-            <View style={styles.iconCircle}>
-              <Text style={styles.iconText}>🔑</Text>
-            </View>
-          </View>
+    <AuthLayout showLogo={false}>
+      {/* Icon Placeholder */}
+      <View style={styles.iconContainer}>
+        <View style={styles.iconCircle}>
+          <Text style={styles.iconText}>🔑</Text>
+        </View>
+      </View>
 
-          {/* Header Text */}
-          <View style={styles.headerContainer}>
-            <Text style={styles.title}>Forgot Password?</Text>
-            <Text style={styles.subtitle}>
-              No worries! Enter your email and we'll send you reset instructions
-            </Text>
-          </View>
+      {/* Header Text */}
+      <View style={styles.headerContainer}>
+        <Text style={styles.title}>Forgot Password?</Text>
+        <Text style={styles.subtitle}>
+          No worries! Enter your email and we'll send you reset instructions
+        </Text>
+      </View>
 
-          {/* Form */}
-          <View style={styles.formContainer}>
-            <Input
-              label="Email"
-              placeholder="Enter your email"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-            />
+      {/* Form */}
+      <View style={styles.formContainer}>
+        <Input
+          label="Email"
+          placeholder="Enter your email"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+        />
 
-            <Button
-              title="Send Reset Link"
-              onPress={handleResetPassword}
-              style={styles.resetButton}
-            />
-          </View>
+        <Button title="Send Reset Link" onPress={handleResetPassword} style={styles.resetButton} />
+      </View>
 
-          {/* Back to Login */}
-          <View style={styles.backContainer}>
-            <TouchableOpacity onPress={() => navigation.goBack()}>
-              <Text style={styles.backText}>← Back to Sign In</Text>
-            </TouchableOpacity>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      {/* Back to Login */}
+      <View style={styles.backContainer}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Text style={styles.backText}>← Back to Sign In</Text>
+        </TouchableOpacity>
+      </View>
+    </AuthLayout>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  keyboardView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xxl,
-    paddingBottom: spacing.xxl,
-  },
   iconContainer: {
     alignItems: 'center',
     marginBottom: spacing.xl,
