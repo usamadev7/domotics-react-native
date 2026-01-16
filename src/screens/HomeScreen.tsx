@@ -5,11 +5,9 @@ const HomeScreen = () => {
   console.log('HomeScreen rendering...');
 
   return (
-    <View className="flex-1 justify-center items-center bg-red-600">
+    <View className="flex-1 justify-center items-center bg-blue-600">
       <View className="mb-4">
-        <Text className="text-2xl font-bold text-white text-center">
-          Here's Your Domotics AI Assistant
-        </Text>
+        <Text className="text-2xl font-bold text-white text-center">Hello Wahid</Text>
       </View>
 
       <Pressable className="bg-white px-6 py-3 rounded-xl my-4">
