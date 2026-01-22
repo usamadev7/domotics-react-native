@@ -3,6 +3,13 @@ import { NavigationContainer, NavigationContainerRef } from '@react-navigation/n
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { LoginScreen, SignupScreen, ForgotPasswordScreen, SuccessScreen } from '../screens/auth';
 import HomeScreen from '../screens/HomeScreen';
+import AvatarSettingsScreen from '../screens/AvatarSettingsScreen';
+import {
+  HygieneAgentOverviewScreen,
+  HygieneAgentSettingsScreen,
+  AgentPermissionsScreen,
+  TestHygieneAgentScreen,
+} from '../screens/hygiene';
 import { RootStackParamList } from './types';
 import { colors } from '../theme';
 import { useAuth } from '../contexts/AuthContext';
@@ -135,6 +142,41 @@ const RootNavigator = () => {
           component={HomeScreen}
           options={{
             title: 'Home',
+          }}
+        />
+        <Stack.Screen
+          name="HygieneAgentOverview"
+          component={HygieneAgentOverviewScreen}
+          options={{
+            title: 'Hygiene Agent',
+          }}
+        />
+        <Stack.Screen
+          name="HygieneAgentSettings"
+          component={HygieneAgentSettingsScreen}
+          options={{
+            title: 'Agent Settings',
+          }}
+        />
+        <Stack.Screen
+          name="AgentPermissions"
+          component={AgentPermissionsScreen}
+          options={{
+            title: 'Permissions',
+          }}
+        />
+        <Stack.Screen
+          name="TestHygieneAgent"
+          component={TestHygieneAgentScreen}
+          options={{
+            title: 'Test Agent',
+          }}
+        />
+        <Stack.Screen
+          name="AvatarSettings"
+          component={AvatarSettingsScreen}
+          options={{
+            title: 'Your Avatar',
           }}
         />
       </Stack.Navigator>

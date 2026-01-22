@@ -6,6 +6,11 @@ export type RootStackParamList = {
   ForgotPassword: undefined;
   Success: { type: string };
   Home: undefined;
+  HygieneAgentOverview: undefined;
+  HygieneAgentSettings: undefined;
+  AgentPermissions: undefined;
+  TestHygieneAgent: undefined;
+  AvatarSettings: undefined;
 };
 
 export type RootStackNavigationProp = NativeStackNavigationProp<RootStackParamList>;
