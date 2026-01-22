@@ -1,18 +1,82 @@
-import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import React, { useEffect, useRef, useCallback } from 'react';
+import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { LoginScreen, SignupScreen, ForgotPasswordScreen, SuccessScreen } from '../screens/auth';
 import HomeScreen from '../screens/HomeScreen';
 import { RootStackParamList } from './types';
 import { colors } from '../theme';
+import { useAuth } from '../contexts/AuthContext';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+// Auth screens that should redirect to Home if user is authenticated
+const AUTH_SCREENS: (keyof RootStackParamList)[] = ['Login', 'Signup', 'ForgotPassword', 'Success'];
+
+// Protected screens that require authentication
+const PROTECTED_SCREENS: (keyof RootStackParamList)[] = ['Home'];
+
 const RootNavigator = () => {
+  const { isAuthenticated, isLoading } = useAuth();
+  const navigationRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
+  const isRedirectingRef = useRef(false);
+
+  // Handle navigation state changes and auth redirects
+  const handleNavigationStateChange = useCallback(() => {
+    if (isLoading || !navigationRef.current || isRedirectingRef.current) {
+      return;
+    }
+
+    const currentRoute = navigationRef.current.getCurrentRoute();
+    if (!currentRoute) {
+      return;
+    }
+
+    const routeName = currentRoute.name as keyof RootStackParamList;
+
+    // If authenticated and on auth screen, redirect to Home
+    if (isAuthenticated && AUTH_SCREENS.includes(routeName)) {
+      isRedirectingRef.current = true;
+      navigationRef.current.reset({
+        index: 0,
+        routes: [{ name: 'Home' }],
+      });
+      setTimeout(() => {
+        isRedirectingRef.current = false;
+      }, 100);
+      return;
+    }
+
+    // If not authenticated and on protected screen, redirect to Login
+    if (!isAuthenticated && PROTECTED_SCREENS.includes(routeName)) {
+      isRedirectingRef.current = true;
+      navigationRef.current.reset({
+        index: 0,
+        routes: [{ name: 'Login' }],
+      });
+      setTimeout(() => {
+        isRedirectingRef.current = false;
+      }, 100);
+      return;
+    }
+  }, [isAuthenticated, isLoading]);
+
+  // Watch for auth state changes
+  useEffect(() => {
+    handleNavigationStateChange();
+  }, [isAuthenticated, isLoading, handleNavigationStateChange]);
+
+  // Determine initial route based on auth state
+  const getInitialRouteName = (): keyof RootStackParamList => {
+    if (isLoading) {
+      return 'Login'; // Default while loading
+    }
+    return isAuthenticated ? 'Home' : 'Login';
+  };
+
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef} onStateChange={handleNavigationStateChange}>
       <Stack.Navigator
-        initialRouteName="Login"
+        initialRouteName={getInitialRouteName()}
         screenOptions={{
           headerStyle: {
             backgroundColor: colors.background,

@@ -4,6 +4,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, Input } from '../../components/ui';
 import { AuthLayout } from '../../components/layouts';
 import { colors, spacing, fontSize, fontFamily } from '../../theme';
+import { useAuth } from '../../contexts/AuthContext';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -20,10 +21,18 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const { login } = useAuth();
 
-  const handleLogin = () => {
-    // UI only - no actual authentication
-    console.log('Login pressed');
+  const handleLogin = async () => {
+    try {
+      // In a real app, you would validate credentials with your API first
+      // For now, we'll just call login to set the auth state
+      await login();
+      // Navigation will automatically redirect to Home due to auth state change
+    } catch (error) {
+      console.error('Login failed:', error);
+      // Handle error (show error message to user)
+    }
   };
 
   return (
