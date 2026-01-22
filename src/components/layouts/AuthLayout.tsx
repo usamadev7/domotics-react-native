@@ -30,7 +30,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({ children, showLogo = true }) =>
           {showLogo && (
             <View style={styles.logoContainer}>
               <Image
-                source={require('../../../assets/logo.png')}
+                source={require('../../../assets/domotics-logo.png')}
                 style={styles.logo}
                 resizeMode="contain"
               />
@@ -59,11 +59,10 @@ const styles = StyleSheet.create({
   },
   logoContainer: {
     alignItems: 'center',
-    marginBottom: spacing.xl,
   },
   logo: {
-    width: 80,
-    height: 80,
+    width: '100%',
+    maxWidth: 200,
   },
 });
 
