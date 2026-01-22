@@ -15,6 +15,9 @@ const AUTH_SCREENS: (keyof RootStackParamList)[] = ['Login', 'Signup', 'ForgotPa
 // Protected screens that require authentication
 const PROTECTED_SCREENS: (keyof RootStackParamList)[] = ['Home'];
 
+// 🔧 DEVELOPMENT: Set to true to disable auth redirects
+const BYPASS_AUTH_REDIRECTS = true;
+
 const RootNavigator = () => {
   const { isAuthenticated, isLoading } = useAuth();
   const navigationRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
@@ -22,6 +25,11 @@ const RootNavigator = () => {
 
   // Handle navigation state changes and auth redirects
   const handleNavigationStateChange = useCallback(() => {
+    // Skip redirects in development mode
+    if (BYPASS_AUTH_REDIRECTS) {
+      return;
+    }
+
     if (isLoading || !navigationRef.current || isRedirectingRef.current) {
       return;
     }
@@ -67,6 +75,10 @@ const RootNavigator = () => {
 
   // Determine initial route based on auth state
   const getInitialRouteName = (): keyof RootStackParamList => {
+    // In development mode, allow navigating to any screen
+    if (BYPASS_AUTH_REDIRECTS) {
+      return 'Home'; // Default to Home when bypassing auth
+    }
     if (isLoading) {
       return 'Login'; // Default while loading
     }

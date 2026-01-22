@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import { storage } from '../utils/storage';
 
 interface AuthContextType {
   isAuthenticated: boolean;
@@ -12,18 +12,27 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_TOKEN_KEY = 'auth_token';
 
+// 🔧 DEVELOPMENT: Set to true to bypass authentication
+const BYPASS_AUTH = true;
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(BYPASS_AUTH);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    if (BYPASS_AUTH) {
+      // Skip auth check in development mode
+      setIsLoading(false);
+      setIsAuthenticated(true);
+      return;
+    }
     // Check if user is authenticated on app start
     checkAuthStatus();
   }, []);
 
   const checkAuthStatus = async () => {
     try {
-      const token = await SecureStore.getItemAsync(AUTH_TOKEN_KEY);
+      const token = await storage.getItem(AUTH_TOKEN_KEY);
       setIsAuthenticated(!!token);
     } catch (error) {
       console.error('Error checking auth status:', error);
@@ -37,7 +46,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       // In a real app, you would validate credentials and get a token from your API
       // For now, we'll just store a dummy token
-      await SecureStore.setItemAsync(AUTH_TOKEN_KEY, 'dummy_token');
+      await storage.setItem(AUTH_TOKEN_KEY, 'dummy_token');
       setIsAuthenticated(true);
     } catch (error) {
       console.error('Error during login:', error);
@@ -47,7 +56,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     try {
-      await SecureStore.deleteItemAsync(AUTH_TOKEN_KEY);
+      await storage.removeItem(AUTH_TOKEN_KEY);
       setIsAuthenticated(false);
     } catch (error) {
       console.error('Error during logout:', error);
