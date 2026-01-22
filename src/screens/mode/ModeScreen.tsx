@@ -1,9 +1,47 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { CompositeNavigationProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Sidebar from '../../components/ui/Sidebar';
+import { RootStackParamList, TabParamList } from '../../navigation/types';
 
-const ModeScreen = () => {
+type ModeScreenProps = {
+  navigation: CompositeNavigationProp<
+    BottomTabNavigationProp<TabParamList, 'Mode'>,
+    NativeStackNavigationProp<RootStackParamList>
+  >;
+};
+
+const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
+  const [sidebarVisible, setSidebarVisible] = useState(false);
+
+  const sidebarOptions = [
+    {
+      id: 'avatar',
+      label: 'Your Avatar',
+      icon: '👤',
+      onPress: () => navigation.navigate('AvatarSettings'),
+    },
+  ];
+
+  React.useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          className="mr-4 p-1"
+          onPress={() => setSidebarVisible(true)}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="settings-outline" size={24} color="#111111" />
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
+
   return (
+    <>
     <ScrollView className="flex-1 bg-white">
       <View className="flex-1 justify-center items-center px-6 py-12">
         <View className="items-center mb-8">
@@ -24,6 +62,13 @@ const ModeScreen = () => {
         </TouchableOpacity>
       </View>
     </ScrollView>
+
+    <Sidebar
+      visible={sidebarVisible}
+      onClose={() => setSidebarVisible(false)}
+      options={sidebarOptions}
+    />
+    </>
   );
 };
 

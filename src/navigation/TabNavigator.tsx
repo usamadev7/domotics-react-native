@@ -19,9 +19,9 @@ const TabNavigator = () => {
         tabBarStyle: {
           borderTopWidth: 1,
           borderTopColor: '#E5E5E5',
-          paddingTop: 8,
-          paddingBottom: 8,
-          height: 60,
+          paddingTop: 10,
+          paddingBottom: 0,
+          height: 95,
           backgroundColor: '#FFFFFF',
         },
         tabBarLabelStyle: {

@@ -1,13 +1,50 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { CompositeNavigationProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import SecureInput from '../../components/ui/SecureInput';
+import Sidebar from '../../components/ui/Sidebar';
+import { RootStackParamList, TabParamList } from '../../navigation/types';
 
-const VideoScreen = () => {
+type VideoScreenProps = {
+  navigation: CompositeNavigationProp<
+    BottomTabNavigationProp<TabParamList, 'Video'>,
+    NativeStackNavigationProp<RootStackParamList>
+  >;
+};
+
+const VideoScreen: React.FC<VideoScreenProps> = ({ navigation }) => {
   const [mydomoticsKey, setMydomoticsKey] = useState('');
   const [mydomoticsCamId, setMydomoticsCamId] = useState('');
+  const [sidebarVisible, setSidebarVisible] = useState(false);
+
+  const sidebarOptions = [
+    {
+      id: 'avatar',
+      label: 'Your Avatar',
+      icon: '👤',
+      onPress: () => navigation.navigate('AvatarSettings'),
+    },
+  ];
+
+  React.useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          className="mr-4 p-1"
+          onPress={() => setSidebarVisible(true)}
+          activeOpacity={0.7}
+        >
+          <Ionicons name="settings-outline" size={24} color="#111111" />
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
 
   return (
+    <>
     <ScrollView className="flex-1 bg-white">
       <View className="px-6 py-8">
         {/* CCTV Icon */}
@@ -43,6 +80,13 @@ const VideoScreen = () => {
         </TouchableOpacity>
       </View>
     </ScrollView>
+
+    <Sidebar
+      visible={sidebarVisible}
+      onClose={() => setSidebarVisible(false)}
+      options={sidebarOptions}
+    />
+    </>
   );
 };
 
