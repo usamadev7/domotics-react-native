@@ -1,4 +1,5 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -11,6 +12,15 @@ export type RootStackParamList = {
   AgentPermissions: undefined;
   TestHygieneAgent: undefined;
   AvatarSettings: undefined;
+  MainTabs: undefined;
+};
+
+export type TabParamList = {
+  Gateway: undefined;
+  Area: undefined;
+  Mode: undefined;
+  Video: undefined;
 };
 
 export type RootStackNavigationProp = NativeStackNavigationProp<RootStackParamList>;
+export type TabNavigationProp = BottomTabNavigationProp<TabParamList>;

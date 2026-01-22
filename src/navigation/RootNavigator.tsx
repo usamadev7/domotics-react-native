@@ -10,6 +10,7 @@ import {
   AgentPermissionsScreen,
   TestHygieneAgentScreen,
 } from '../screens/hygiene';
+import TabNavigator from './TabNavigator';
 import { RootStackParamList } from './types';
 import { colors } from '../theme';
 import { useAuth } from '../contexts/AuthContext';
@@ -84,12 +85,12 @@ const RootNavigator = () => {
   const getInitialRouteName = (): keyof RootStackParamList => {
     // In development mode, allow navigating to any screen
     if (BYPASS_AUTH_REDIRECTS) {
-      return 'Home'; // Default to Home when bypassing auth
+      return 'MainTabs'; // Default to MainTabs when bypassing auth
     }
     if (isLoading) {
       return 'Login'; // Default while loading
     }
-    return isAuthenticated ? 'Home' : 'Login';
+    return isAuthenticated ? 'MainTabs' : 'Login';
   };
 
   return (
@@ -177,6 +178,13 @@ const RootNavigator = () => {
           component={AvatarSettingsScreen}
           options={{
             title: 'Your Avatar',
+          }}
+        />
+        <Stack.Screen
+          name="MainTabs"
+          component={TabNavigator}
+          options={{
+            headerShown: false,
           }}
         />
       </Stack.Navigator>
