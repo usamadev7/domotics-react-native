@@ -1,0 +1,63 @@
+import React from 'react';
+import { View, Text, TouchableOpacity, Modal as RNModal, Pressable } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+interface ModalProps {
+  visible: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+  title?: string;
+  showCloseButton?: boolean;
+}
+
+const Modal: React.FC<ModalProps> = ({
+  visible,
+  onClose,
+  children,
+  title,
+  showCloseButton = true,
+}) => {
+  return (
+    <RNModal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <Pressable
+        className="flex-1 bg-black/50 justify-center items-center px-4"
+        onPress={onClose}
+        activeOpacity={1}
+      >
+        <Pressable
+          className="bg-white rounded-3xl w-full max-w-md shadow-2xl"
+          onPress={(e) => e.stopPropagation()}
+        >
+          {(title || showCloseButton) && (
+            <View className="flex-row items-center justify-between px-6 pt-6 pb-4">
+              {title && (
+                <Text className="text-2xl font-semibold text-gray-900 flex-1">
+                  {title}
+                </Text>
+              )}
+              {showCloseButton && (
+                <TouchableOpacity
+                  onPress={onClose}
+                  className="w-10 h-10 rounded-full bg-gray-100 justify-center items-center"
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="close" size={20} color="#111111" />
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+          <View className="px-6 pb-6">
+            {children}
+          </View>
+        </Pressable>
+      </Pressable>
+    </RNModal>
+  );
+};
+
+export default Modal;

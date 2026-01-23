@@ -1,6 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import HomeScreen from '../screens/HomeScreen';
 import { GatewayScreen } from '../screens/gateway';
 import { AreaScreen } from '../screens/area';
 import { ModeScreen } from '../screens/mode';
@@ -12,6 +13,7 @@ const Tab = createBottomTabNavigator<TabParamList>();
 const TabNavigator = () => {
   return (
     <Tab.Navigator
+      initialRouteName="Home"
       screenOptions={{
         headerShown: true,
         tabBarActiveTintColor: '#A61E1D',
@@ -40,6 +42,15 @@ const TabNavigator = () => {
         },
       }}
     >
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="home-outline" size={size} color={color} />
+          ),
+        }}
+      />
       <Tab.Screen
         name="Gateway"
         component={GatewayScreen}

@@ -16,6 +16,7 @@ export type RootStackParamList = {
 };
 
 export type TabParamList = {
+  Home: undefined;
   Gateway: undefined;
   Area: undefined;
   Mode: undefined;
