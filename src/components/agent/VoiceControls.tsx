@@ -7,12 +7,14 @@ export type VoiceControlState = 'idle' | 'listening' | 'speaking' | 'error';
 interface VoiceControlsProps {
   state: VoiceControlState;
   onStop: () => void;
+  onRetry?: () => void;
   error?: string | null;
 }
 
 const VoiceControls: React.FC<VoiceControlsProps> = ({
   state,
   onStop,
+  onRetry,
   error,
 }) => {
   const getStatusText = () => {
@@ -50,6 +52,17 @@ const VoiceControls: React.FC<VoiceControlsProps> = ({
         {getStatusText()}
       </Text>
 
+      {state === 'error' && onRetry && (
+        <TouchableOpacity
+          onPress={onRetry}
+          className="bg-[#A61E1D] px-6 py-3 rounded-xl flex-row items-center mb-3"
+          activeOpacity={0.8}
+        >
+          <Ionicons name="refresh" size={20} color="#FFFFFF" />
+          <Text className="text-white font-semibold ml-2">Retry</Text>
+        </TouchableOpacity>
+      )}
+      
       {state !== 'idle' && (
         <TouchableOpacity
           onPress={onStop}

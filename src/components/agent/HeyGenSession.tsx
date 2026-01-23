@@ -96,16 +96,21 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
         return;
       }
 
-      // Wait for audio system to initialize
+      // Wait for audio system to initialize (give it more time)
       let attempts = 0;
-      const maxAttempts = 10;
+      const maxAttempts = 50; // Increased from 10 to 50 (5 seconds total)
       while (!microphone.state.isInitialized && attempts < maxAttempts) {
         await new Promise((resolve) => setTimeout(resolve, 100));
         attempts++;
       }
 
       if (!microphone.state.isInitialized) {
-        setError('Audio system initialization timeout');
+        // Check if there was an initialization error
+        if (microphone.state.permissionError) {
+          setError(`Audio initialization failed: ${microphone.state.permissionError}`);
+        } else {
+          setError('Audio system initialization timeout. Please try again or restart the app.');
+        }
         return;
       }
 
@@ -196,6 +201,17 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
     onClose();
   }
 
+  async function handleRetry() {
+    setError(null);
+    setIsInitialized(false);
+    setStreamStatus('idle');
+    await cleanup();
+    // Small delay before retrying
+    setTimeout(() => {
+      initializeSession();
+    }, 500);
+  }
+
   const getVoiceControlState = (): 'idle' | 'listening' | 'speaking' | 'error' => {
     if (error || streamStatus === 'error') return 'error';
     if (streamStatus === 'speaking') return 'speaking';
@@ -207,7 +223,8 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
     return (
       <View className="items-center py-6">
         <ActivityIndicator size="large" color="#A61E1D" />
-        <Text className="text-base text-gray-600 mt-4">Connecting...</Text>
+        <Text className="text-base text-gray-600 mt-4">Initializing audio system...</Text>
+        <Text className="text-sm text-gray-500 mt-2">This may take a few seconds</Text>
       </View>
     );
   }
@@ -238,6 +255,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
       <VoiceControls
         state={getVoiceControlState()}
         onStop={handleStop}
+        onRetry={error ? handleRetry : undefined}
         error={error}
       />
     </View>

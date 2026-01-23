@@ -35,8 +35,13 @@ export const useMicrophone = (): UseMicrophoneReturn => {
 
   // Initialize audio mode
   useEffect(() => {
+    let isMounted = true;
+    
     const initializeAudio = async () => {
       try {
+        console.log('Initializing audio system...');
+        
+        // Set audio mode with retry logic
         await Audio.setAudioModeAsync({
           allowsRecordingIOS: true,
           playsInSilentModeIOS: true,
@@ -44,19 +49,34 @@ export const useMicrophone = (): UseMicrophoneReturn => {
           shouldDuckAndroid: true,
           playThroughEarpieceAndroid: false,
         });
-        setState((prev) => ({ ...prev, isInitialized: true }));
+        
+        if (isMounted) {
+          console.log('Audio system initialized successfully');
+          setState((prev) => ({ ...prev, isInitialized: true }));
+        }
       } catch (error) {
         console.error('Failed to initialize audio:', error);
-        setState((prev) => ({
-          ...prev,
-          permissionError: 'Failed to initialize audio system',
-        }));
+        if (isMounted) {
+          const errorMessage = error instanceof Error 
+            ? error.message 
+            : 'Failed to initialize audio system';
+          setState((prev) => ({
+            ...prev,
+            permissionError: errorMessage,
+            isInitialized: false,
+          }));
+        }
       }
     };
 
-    initializeAudio();
+    // Small delay to ensure component is ready
+    const timer = setTimeout(() => {
+      initializeAudio();
+    }, 100);
 
     return () => {
+      isMounted = false;
+      clearTimeout(timer);
       // Cleanup on unmount
       if (recordingRef.current) {
         recordingRef.current.stopAndUnloadAsync().catch(console.error);

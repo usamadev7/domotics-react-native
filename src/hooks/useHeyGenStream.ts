@@ -76,8 +76,20 @@ export const useHeyGenStream = (
 
     try {
       // Construct WebSocket URL with authentication and avatar ID
-      const wsUrl = `${HEYGEN_CONFIG.STREAMING_API_URL}?api_key=${HEYGEN_CONFIG.API_KEY}&avatar_id=${avatarId}`;
+      // Note: Some HeyGen endpoints may require different URL formats or authentication methods
+      // Check HeyGen documentation for the exact format required
+      let wsUrl = HEYGEN_CONFIG.STREAMING_API_URL;
+      
+      // Check if URL already contains query parameters
+      const hasQueryParams = wsUrl.includes('?');
+      const separator = hasQueryParams ? '&' : '?';
+      
+      // Add API key and avatar ID as query parameters
+      // Some APIs may require these in headers instead - adjust if needed
+      wsUrl = `${wsUrl}${separator}api_key=${encodeURIComponent(HEYGEN_CONFIG.API_KEY)}&avatar_id=${encodeURIComponent(avatarId)}`;
 
+      console.log('Connecting to HeyGen WebSocket:', wsUrl.replace(HEYGEN_CONFIG.API_KEY, '***REDACTED***'));
+      
       const ws = new WebSocket(wsUrl);
 
       ws.onopen = () => {
