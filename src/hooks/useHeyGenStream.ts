@@ -127,15 +127,41 @@ export const useHeyGenStream = (
 
       ws.onclose = (event) => {
         console.log('HeyGen WebSocket closed:', event.code, event.reason);
+        
+        let errorMessage: string | null = null;
+        
+        // Handle specific error codes
+        if (event.code === 1006) {
+          // Abnormal closure - often means 404 or connection refused
+          if (event.reason?.includes('404') || event.reason?.includes('bad response code')) {
+            errorMessage = 'HeyGen API endpoint not found (404). Please check the STREAMING_API_URL in your configuration. The endpoint may have changed - refer to HeyGen documentation.';
+          } else {
+            errorMessage = 'Connection closed abnormally. Check your API key, avatar ID, and network connection.';
+          }
+        } else if (event.code === 1002) {
+          errorMessage = 'Protocol error. The WebSocket endpoint may not support this connection method.';
+        } else if (event.code === 1003) {
+          errorMessage = 'Invalid data received. Check your API key and avatar ID format.';
+        } else if (event.code === 1008) {
+          errorMessage = 'Policy violation. Your API key may be invalid or expired.';
+        }
+        
         setState((prev) => ({
           ...prev,
           status: 'disconnected',
+          error: errorMessage || prev.error,
           isConnected: false,
         }));
         wsRef.current = null;
 
-        // Auto-reconnect on unexpected close (not manual disconnect)
-        if (event.code !== 1000 && !event.wasClean) {
+        // Don't auto-reconnect on 404 or authentication errors
+        const shouldReconnect = 
+          event.code !== 1000 && 
+          event.code !== 1006 && 
+          event.code !== 1008 &&
+          !event.wasClean;
+          
+        if (shouldReconnect) {
           reconnectTimeoutRef.current = setTimeout(() => {
             if (wsRef.current === null) {
               connect(gender).catch(console.error);

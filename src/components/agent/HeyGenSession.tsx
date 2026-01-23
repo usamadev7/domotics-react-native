@@ -96,6 +96,19 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
         return;
       }
 
+      // Wait for audio system to initialize
+      let attempts = 0;
+      const maxAttempts = 10;
+      while (!microphone.state.isInitialized && attempts < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        attempts++;
+      }
+
+      if (!microphone.state.isInitialized) {
+        setError('Audio system initialization timeout');
+        return;
+      }
+
       // Request microphone permission
       const hasPermission = await microphone.requestPermission();
       if (!hasPermission) {
@@ -117,6 +130,12 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
 
   async function startStreaming() {
     try {
+      // Ensure audio is initialized before starting recording
+      if (!microphone.state.isInitialized) {
+        setError('Audio system not initialized. Please try again.');
+        return;
+      }
+
       // Start microphone recording
       await microphone.startRecording();
 

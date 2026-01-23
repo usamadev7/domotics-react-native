@@ -8,7 +8,13 @@ export const HEYGEN_CONFIG = {
   API_KEY: process.env.EXPO_PUBLIC_HEYGEN_API_KEY || '',
   
   // Base URL for HeyGen Streaming API
-  STREAMING_API_URL: 'wss://api.heygen.com/v1/streaming',
+  // NOTE: This URL may need to be updated based on HeyGen's actual API endpoint
+  // Check HeyGen documentation for the correct WebSocket URL
+  // Common formats:
+  // - wss://api.heygen.com/v1/streaming
+  // - wss://api.heygen.com/v2/streaming/create
+  // - wss://streaming.heygen.com/v1/streaming
+  STREAMING_API_URL: process.env.EXPO_PUBLIC_HEYGEN_STREAMING_URL || 'wss://api.heygen.com/v1/streaming',
   
   // Avatar IDs - Replace with your actual HeyGen avatar IDs
   AVATAR_IDS: {
