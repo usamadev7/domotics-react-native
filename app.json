@@ -42,7 +42,6 @@
           "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone for voice interactions with the AI agent."
         }
       ],
-      "@config-plugins/react-native-webrtc",
       [
         "expo-build-properties",
         {
