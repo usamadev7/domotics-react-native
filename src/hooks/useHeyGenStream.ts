@@ -22,6 +22,8 @@ export interface HeyGenStreamState {
   status: StreamStatus;
   error: string | null;
   isConnected: boolean;
+  livekitUrl: string | null;
+  livekitToken: string | null;
 }
 
 export interface UseHeyGenStreamReturn {
@@ -45,6 +47,8 @@ export const useHeyGenStream = (
     status: 'idle',
     error: null,
     isConnected: false,
+    livekitUrl: null,
+    livekitToken: null,
   });
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -146,6 +150,8 @@ export const useHeyGenStream = (
               status: 'connected',
               error: null,
               isConnected: true,
+              livekitUrl: sessionData.url,
+              livekitToken: sessionData.access_token,
             });
             resolve();
           }
@@ -353,6 +359,8 @@ export const useHeyGenStream = (
       status: 'idle',
       error: null,
       isConnected: false,
+      livekitUrl: null,
+      livekitToken: null,
     });
   }, []);
 

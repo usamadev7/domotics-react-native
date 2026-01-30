@@ -1,6 +1,10 @@
 import { registerRootComponent } from 'expo';
+import { registerGlobals } from '@livekit/react-native';
 
 import App from './App';
+
+// Required for LiveKit/WebRTC (voice chat with HeyGen avatar)
+registerGlobals();
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
 // It also ensures that whether you load the app in Expo Go or in a native build,
