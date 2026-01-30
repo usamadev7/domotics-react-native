@@ -39,21 +39,19 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
       await sound.playAsync();
 
       // Clean up when playback finishes
-      sound.setOnPlaybackStatusUpdate((status) => {
+      sound.setOnPlaybackStatusUpdate(status => {
         if (status.isLoaded && status.didJustFinish) {
           sound.unloadAsync();
           soundRef.current = null;
         }
       });
-    } catch (err) {
-      console.error('Error playing audio response:', err);
+    } catch {
+      // Ignore playback errors (e.g. invalid audio format)
     }
   }, []);
 
-  const handleVideoReceived = React.useCallback((videoData: ArrayBuffer) => {
-    // Handle video stream if needed
-    // HeyGen may send video frames that can be rendered
-    console.log('Video data received:', videoData.byteLength, 'bytes');
+  const handleVideoReceived = React.useCallback((_videoData: ArrayBuffer) => {
+    // Handle video stream when HeyGen integration is complete
   }, []);
 
   const arrayBufferToBase64 = (buffer: ArrayBuffer): string => {
@@ -66,10 +64,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   };
 
   const microphone = useMicrophone();
-  const heyGenStream = useHeyGenStream(
-    handleAudioReceived,
-    handleVideoReceived
-  );
+  const heyGenStream = useHeyGenStream(handleAudioReceived, handleVideoReceived);
 
   // Initialize session on mount
   useEffect(() => {
@@ -91,7 +86,6 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
       const configCheck = checkHeyGenConfig();
       if (!configCheck.isValid) {
         const errorMessage = `Configuration Error: ${configCheck.issues.join(', ')}`;
-        console.error(errorMessage);
         setError(errorMessage);
         return;
       }
@@ -100,7 +94,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
       let attempts = 0;
       const maxAttempts = 50; // Increased from 10 to 50 (5 seconds total)
       while (!microphone.state.isInitialized && attempts < maxAttempts) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await new Promise(resolve => setTimeout(resolve, 100));
         attempts++;
       }
 
@@ -128,7 +122,6 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
       // Start continuous recording and streaming
       startStreaming();
     } catch (err) {
-      console.error('Failed to initialize session:', err);
       setError(err instanceof Error ? err.message : 'Failed to initialize');
     }
   }
@@ -157,22 +150,17 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
             // This requires the HeyGen API to accept file uploads or base64 audio
             const uri = microphone.getRecordingUri();
             if (uri) {
-              // Convert audio file to base64 and send
-              // Note: This is a placeholder - actual implementation depends on HeyGen API
-              // You may need to use fetch to read the file or use a different streaming method
-              console.log('Audio URI available:', uri);
+              // Placeholder - real implementation would stream audio to HeyGen
             }
-          } catch (err) {
-            console.error('Error processing audio:', err);
+          } catch {
+            /* Ignore streaming errors */
           }
         }
       }, 1000); // Check every second
     } catch (err) {
-      console.error('Failed to start streaming:', err);
       setError(err instanceof Error ? err.message : 'Failed to start streaming');
     }
   }
-
 
   async function cleanup() {
     // Clear intervals
@@ -183,15 +171,15 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
 
     // Stop recording
     if (microphone.state.isRecording) {
-      await microphone.stopRecording().catch(console.error);
+      await microphone.stopRecording().catch(() => {});
     }
 
     // Disconnect from HeyGen
-    heyGenStream.disconnect();
+    await heyGenStream.disconnect();
 
     // Stop audio playback
     if (soundRef.current) {
-      await soundRef.current.unloadAsync().catch(console.error);
+      await soundRef.current.unloadAsync().catch(() => {});
       soundRef.current = null;
     }
   }
@@ -239,10 +227,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
       {/* Voice animation - shows pulsing when listening/speaking */}
       {(streamStatus === 'listening' || streamStatus === 'speaking') && (
         <View className="mb-6">
-          <VoiceAnimation
-            size={80}
-            color={streamStatus === 'speaking' ? '#2E7D32' : '#A61E1D'}
-          />
+          <VoiceAnimation size={80} color={streamStatus === 'speaking' ? '#2E7D32' : '#A61E1D'} />
         </View>
       )}
 

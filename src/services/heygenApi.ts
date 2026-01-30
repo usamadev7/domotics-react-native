@@ -1,0 +1,133 @@
+/**
+ * HeyGen Streaming API - REST endpoints
+ * See: https://docs.heygen.com/docs/streaming-api-integration-with-livekit-v2
+ */
+
+const API_BASE = 'https://api.heygen.com/v1';
+
+export interface CreateTokenResponse {
+  data: { token: string };
+}
+
+export interface NewSessionResponse {
+  data: {
+    session_id: string;
+    url: string;
+    access_token: string;
+  };
+}
+
+export async function createSessionToken(apiKey: string): Promise<string> {
+  const res = await fetch(`${API_BASE}/streaming.create_token`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Api-Key': apiKey,
+    },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to create token: ${res.status} ${text}`);
+  }
+
+  const json: CreateTokenResponse = await res.json();
+  return json.data.token;
+}
+
+export async function createStreamingSession(
+  sessionToken: string,
+  avatarId: string,
+  options?: { voiceId?: string; openingText?: string },
+): Promise<NewSessionResponse['data']> {
+  const body: Record<string, unknown> = {
+    quality: 'high',
+    avatar_id: avatarId,
+    avatar_name: avatarId,
+    version: 'v2',
+    video_encoding: 'H264',
+  };
+
+  if (options?.voiceId) {
+    body.voice = { voice_id: options.voiceId, rate: 1.0 };
+  }
+
+  const res = await fetch(`${API_BASE}/streaming.new`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sessionToken}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    let message = `Failed to create session: ${res.status}`;
+    try {
+      const err = JSON.parse(text);
+      if (err.message?.includes('Interactive Avatar')) {
+        message = `${err.message} Use an Interactive Avatar from your HeyGen dashboard (e.g. Wayne_20240711). Template avatars do not support streaming.`;
+      } else if (err.message) {
+        message = err.message;
+      }
+    } catch {
+      message += ` ${text}`;
+    }
+    throw new Error(message);
+  }
+
+  const json: NewSessionResponse = await res.json();
+  return json.data;
+}
+
+export async function startStreaming(sessionToken: string, sessionId: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/streaming.start`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sessionToken}`,
+    },
+    body: JSON.stringify({ session_id: sessionId }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to start streaming: ${res.status} ${text}`);
+  }
+}
+
+export async function stopStreaming(sessionToken: string, sessionId: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/streaming.stop`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sessionToken}`,
+    },
+    body: JSON.stringify({ session_id: sessionId }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to stop streaming: ${res.status} ${text}`);
+  }
+}
+
+export function getStreamingChatWsUrl(
+  sessionId: string,
+  sessionToken: string,
+  options?: { openingText?: string; sttLanguage?: string },
+): string {
+  const params = new URLSearchParams({
+    session_id: sessionId,
+    session_token: sessionToken,
+    silence_response: 'false',
+    stt_language: options?.sttLanguage || 'en',
+  });
+
+  if (options?.openingText) {
+    params.set('opening_text', options.openingText);
+  }
+
+  return `wss://api.heygen.com/v1/ws/streaming.chat?${params.toString()}`;
+}

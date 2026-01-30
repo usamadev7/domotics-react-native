@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { Platform } from 'react-native';
 import { Audio } from 'expo-av';
 
 export interface MicrophoneState {
@@ -36,12 +37,9 @@ export const useMicrophone = (): UseMicrophoneReturn => {
   // Initialize audio mode
   useEffect(() => {
     let isMounted = true;
-    
+
     const initializeAudio = async () => {
       try {
-        console.log('Initializing audio system...');
-        
-        // Set audio mode with retry logic
         await Audio.setAudioModeAsync({
           allowsRecordingIOS: true,
           playsInSilentModeIOS: true,
@@ -49,18 +47,15 @@ export const useMicrophone = (): UseMicrophoneReturn => {
           shouldDuckAndroid: true,
           playThroughEarpieceAndroid: false,
         });
-        
+
         if (isMounted) {
-          console.log('Audio system initialized successfully');
-          setState((prev) => ({ ...prev, isInitialized: true }));
+          setState(prev => ({ ...prev, isInitialized: true }));
         }
       } catch (error) {
-        console.error('Failed to initialize audio:', error);
         if (isMounted) {
-          const errorMessage = error instanceof Error 
-            ? error.message 
-            : 'Failed to initialize audio system';
-          setState((prev) => ({
+          const errorMessage =
+            error instanceof Error ? error.message : 'Failed to initialize audio system';
+          setState(prev => ({
             ...prev,
             permissionError: errorMessage,
             isInitialized: false,
@@ -79,7 +74,7 @@ export const useMicrophone = (): UseMicrophoneReturn => {
       clearTimeout(timer);
       // Cleanup on unmount
       if (recordingRef.current) {
-        recordingRef.current.stopAndUnloadAsync().catch(console.error);
+        recordingRef.current.stopAndUnloadAsync().catch(() => {});
       }
     };
   }, []);
@@ -89,7 +84,7 @@ export const useMicrophone = (): UseMicrophoneReturn => {
       const { status } = await Audio.requestPermissionsAsync();
       const hasPermission = status === 'granted';
 
-      setState((prev) => ({
+      setState(prev => ({
         ...prev,
         hasPermission,
         permissionError: hasPermission ? null : 'Microphone permission denied',
@@ -98,7 +93,7 @@ export const useMicrophone = (): UseMicrophoneReturn => {
       return hasPermission;
     } catch (error) {
       console.error('Permission request error:', error);
-      setState((prev) => ({
+      setState(prev => ({
         ...prev,
         hasPermission: false,
         permissionError: 'Failed to request microphone permission',
@@ -120,56 +115,47 @@ export const useMicrophone = (): UseMicrophoneReturn => {
     }
 
     try {
-      // Clean up any existing recording
+      // Clean up any existing recording and wait for native release
       if (recordingRef.current) {
         await recordingRef.current.stopAndUnloadAsync();
+        recordingRef.current = null;
+        await new Promise(resolve => setTimeout(resolve, 300));
       }
 
+      // Brief delay to ensure audio session is fully ready
+      await new Promise(resolve => setTimeout(resolve, 200));
+
+      // Use preset only - custom options can cause "recorder not prepared" on iOS Simulator
+      // Note: iOS Simulator does NOT support audio recording - use a physical device
       const { recording } = await Audio.Recording.createAsync(
-        {
-          ...Audio.RecordingOptionsPresets.HIGH_QUALITY,
-          android: {
-            extension: '.m4a',
-            outputFormat: Audio.AndroidOutputFormat.MPEG_4,
-            audioEncoder: Audio.AndroidAudioEncoder.AAC,
-            sampleRate: 16000,
-            numberOfChannels: 1,
-            bitRate: 128000,
-          },
-          ios: {
-            extension: '.m4a',
-            outputFormat: Audio.IOSOutputFormat.MPEG4AAC,
-            audioQuality: Audio.IOSAudioQuality.HIGH,
-            sampleRate: 16000,
-            numberOfChannels: 1,
-            bitRate: 128000,
-            linearPCMBitDepth: 16,
-            linearPCMIsBigEndian: false,
-            linearPCMIsFloat: false,
-          },
-        },
-        (status) => {
+        Audio.RecordingOptionsPresets.HIGH_QUALITY,
+        status => {
           // Recording status updates
           if (status.isDoneRecording) {
-            setState((prev) => ({ ...prev, isRecording: false }));
+            setState(prev => ({ ...prev, isRecording: false }));
           }
           // Call custom status update handler if provided
           if (onStatusUpdateRef.current) {
             onStatusUpdateRef.current(status);
           }
-        }
+        },
       );
 
       recordingRef.current = recording;
-      setState((prev) => ({ ...prev, isRecording: true, permissionError: null }));
+      setState(prev => ({ ...prev, isRecording: true, permissionError: null }));
     } catch (error) {
-      console.error('Failed to start recording:', error);
-      setState((prev) => ({
+      const message = error instanceof Error ? error.message : 'Failed to start recording';
+      const isRecorderError = /recorder|prepare|not prepared/i.test(message);
+      const simulatorHint =
+        Platform.OS === 'ios' && isRecorderError
+          ? ' Recording is not supported on the iOS Simulator—please test on a physical device.'
+          : '';
+      setState(prev => ({
         ...prev,
         isRecording: false,
-        permissionError: 'Failed to start recording',
+        permissionError: `Failed to start recording.${simulatorHint}`,
       }));
-      throw error;
+      throw new Error(`Failed to start recording.${simulatorHint}`);
     }
   }, [state.hasPermission, state.isInitialized, requestPermission]);
 
@@ -183,10 +169,10 @@ export const useMicrophone = (): UseMicrophoneReturn => {
       const uri = recordingRef.current.getURI();
       audioUriRef.current = uri;
       recordingRef.current = null;
-      setState((prev) => ({ ...prev, isRecording: false }));
+      setState(prev => ({ ...prev, isRecording: false }));
     } catch (error) {
       console.error('Failed to stop recording:', error);
-      setState((prev) => ({
+      setState(prev => ({
         ...prev,
         isRecording: false,
         permissionError: 'Failed to stop recording',
@@ -204,7 +190,7 @@ export const useMicrophone = (): UseMicrophoneReturn => {
     (callback: (status: Audio.RecordingStatus) => void) => {
       onStatusUpdateRef.current = callback;
     },
-    []
+    [],
   );
 
   return {
