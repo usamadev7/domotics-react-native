@@ -42,6 +42,7 @@ export interface UseHeyGenStreamReturn {
 export const useHeyGenStream = (
   onAudioReceived?: (audioData: ArrayBuffer) => void,
   onVideoReceived?: (videoData: ArrayBuffer) => void,
+  onDebug?: (message: string) => void,
 ): UseHeyGenStreamReturn => {
   const [state, setState] = useState<HeyGenStreamState>({
     status: 'idle',
@@ -56,12 +57,55 @@ export const useHeyGenStream = (
   const sessionRef = useRef<{ sessionId: string; sessionToken: string } | null>(null);
   const audioCallbackRef = useRef(onAudioReceived);
   const videoCallbackRef = useRef(onVideoReceived);
+  const debugCallbackRef = useRef(onDebug);
 
   // Update callbacks when they change
   useEffect(() => {
     audioCallbackRef.current = onAudioReceived;
     videoCallbackRef.current = onVideoReceived;
-  }, [onAudioReceived, onVideoReceived]);
+    debugCallbackRef.current = onDebug;
+  }, [onAudioReceived, onVideoReceived, onDebug]);
+
+  const debug = useCallback((message: string) => {
+    debugCallbackRef.current?.(message);
+  }, []);
+
+  const extractTranscript = (msg: any): string | null => {
+    if (!msg || typeof msg !== 'object') return null;
+
+    const candidates: unknown[] = [
+      msg.text,
+      msg.transcript,
+      msg.message,
+      msg.content,
+      msg.utterance,
+      msg.user_text,
+      msg.user_message,
+      msg.avatar_text,
+      msg.avatar_message,
+      msg.data?.text,
+      msg.data?.transcript,
+      msg.data?.message,
+      msg.data?.content,
+      msg.payload?.text,
+      msg.payload?.transcript,
+      msg.payload?.message,
+    ];
+
+    for (const c of candidates) {
+      if (typeof c === 'string' && c.trim().length > 0) return c.trim();
+    }
+    return null;
+  };
+
+  const safeSnippet = (msg: any): string => {
+    try {
+      const s = JSON.stringify(msg);
+      return s.length > 240 ? `${s.slice(0, 240)}…` : s;
+    } catch {
+      return '[unserializable message]';
+    }
+  };
 
   const connect = useCallback(async (gender: AgentGender): Promise<void> => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -92,13 +136,19 @@ export const useHeyGenStream = (
     setState(prev => ({ ...prev, status: 'connecting', error: null }));
 
     try {
+      debug(`[heygen] connect() gender=${gender}`);
       // Step 1: Get session token
       const sessionToken = await createSessionToken(HEYGEN_CONFIG.API_KEY);
+      debug('[heygen] got session token');
 
       // Step 2: Create streaming session
       const sessionData = await createStreamingSession(sessionToken, avatarId, {
         openingText: 'Hello, how can I help you?',
       });
+      debug(`[heygen] streaming.new ok session_id=${sessionData.session_id}`);
+      debug(
+        `[heygen] livekit url present=${Boolean(sessionData.url)} token present=${Boolean(sessionData.access_token)}`,
+      );
 
       sessionRef.current = {
         sessionId: sessionData.session_id,
@@ -106,13 +156,18 @@ export const useHeyGenStream = (
       };
 
       // Step 3: Start streaming
-      await startStreaming(sessionToken, sessionData.session_id);
+      await startStreaming(sessionToken, sessionData.session_id, {
+        sttLanguage: 'en',
+        silenceResponse: false,
+      });
+      debug('[heygen] streaming.start ok');
 
       // Step 4: Connect WebSocket for voice chat
       const wsUrl = getStreamingChatWsUrl(sessionData.session_id, sessionToken, {
         openingText: 'Hello, how can I help you?',
         sttLanguage: 'en',
       });
+      debug('[heygen] connecting streaming.chat websocket…');
 
       const ws = new WebSocket(wsUrl);
       let connectionSettled = false;
@@ -146,6 +201,7 @@ export const useHeyGenStream = (
           if (!connectionSettled) {
             connectionSettled = true;
             clearTimeout(timeout);
+            debug('[heygen] websocket open');
             setState({
               status: 'connected',
               error: null,
@@ -157,10 +213,14 @@ export const useHeyGenStream = (
           }
         };
 
-        ws.onerror = () => failConnection(new Error('Connection error occurred'));
+        ws.onerror = () => {
+          debug('[heygen] websocket error');
+          failConnection(new Error('Connection error occurred'));
+        };
 
         ws.onclose = event => {
           if (connectionSettled) return; // Already resolved/rejected
+          debug(`[heygen] websocket closed code=${event.code} wasClean=${event.wasClean}`);
           let msg = 'Connection closed abnormally. Check API key, avatar ID, and network.';
           if (event.code === 1006) {
             msg =
@@ -183,6 +243,26 @@ export const useHeyGenStream = (
             }
           } else if (typeof event.data === 'string') {
             const message = JSON.parse(event.data);
+            const type = message?.type ? String(message.type) : 'unknown';
+            const transcript = extractTranscript(message);
+            if (transcript) {
+              // Try to tag if this is user or avatar speech.
+              const lower = type.toLowerCase();
+              const who = lower.includes('user')
+                ? 'user'
+                : lower.includes('avatar')
+                  ? 'avatar'
+                  : 'event';
+              const line = `[HEYGEN_STT] ${who} type=${type} text="${transcript}"`;
+              // Print to Metro terminal
+              // eslint-disable-next-line no-console
+              console.log(line);
+              // Also mirror to in-app debug panel
+              debug(line);
+            } else {
+              // Still log the event type so we can see activity.
+              debug(`[heygen] ws type=${type} ${safeSnippet(message)}`);
+            }
             handleMessage(message);
           } else if (event.data instanceof Blob) {
             event.data.arrayBuffer().then(buffer => {
@@ -198,6 +278,7 @@ export const useHeyGenStream = (
 
       ws.onerror = () => {
         // WebSocket error event - don't log the raw event object (serializes poorly in RN)
+        debug('[heygen] websocket error (post-connect)');
         setState(prev => ({
           ...prev,
           status: 'error',
@@ -207,6 +288,9 @@ export const useHeyGenStream = (
       };
 
       ws.onclose = event => {
+        debug(
+          `[heygen] websocket close (post-connect) code=${event.code} wasClean=${event.wasClean}`,
+        );
         let errorMessage: string | null = null;
 
         // Handle specific error codes
@@ -252,7 +336,9 @@ export const useHeyGenStream = (
       };
 
       wsRef.current = ws;
+      debug('[heygen] connect() done');
     } catch (error) {
+      debug(`[heygen] connect() failed: ${error instanceof Error ? error.message : String(error)}`);
       setState({
         status: 'error',
         error: error instanceof Error ? error.message : 'Failed to connect',

@@ -81,14 +81,24 @@ export async function createStreamingSession(
   return json.data;
 }
 
-export async function startStreaming(sessionToken: string, sessionId: string): Promise<void> {
+export async function startStreaming(
+  sessionToken: string,
+  sessionId: string,
+  options?: { sttLanguage?: string; silenceResponse?: boolean },
+): Promise<void> {
   const res = await fetch(`${API_BASE}/streaming.start`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${sessionToken}`,
     },
-    body: JSON.stringify({ session_id: sessionId }),
+    body: JSON.stringify({
+      session_id: sessionId,
+      // Some API versions require these to enable voice chat + STT.
+      session_token: sessionToken,
+      silence_response: options?.silenceResponse === true ? 'true' : 'false',
+      stt_language: options?.sttLanguage || 'en',
+    }),
   });
 
   if (!res.ok) {
