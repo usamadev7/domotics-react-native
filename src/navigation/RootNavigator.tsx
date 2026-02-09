@@ -10,6 +10,9 @@ import {
   AgentPermissionsScreen,
   TestHygieneAgentScreen,
 } from '../screens/hygiene';
+import { AddGatewayScreen } from '../screens/gateway';
+import { AddAreaScreen } from '../screens/area';
+import { DeviceScreen, SelectDeviceTypeScreen, AddDeviceFormScreen } from '../screens/device';
 import TabNavigator from './TabNavigator';
 import { RootStackParamList } from './types';
 import { colors } from '../theme';
@@ -179,6 +182,46 @@ const RootNavigator = () => {
           options={{
             title: 'Your Avatar',
           }}
+        />
+        <Stack.Screen
+          name="AddGateway"
+          component={AddGatewayScreen}
+          options={{
+            title: 'Add Gateway',
+            headerBackTitle: 'Back',
+          }}
+        />
+        <Stack.Screen
+          name="AddArea"
+          component={AddAreaScreen}
+          options={{
+            title: 'Add Area',
+            headerBackTitle: 'Back',
+          }}
+        />
+        <Stack.Screen
+          name="Device"
+          component={DeviceScreen}
+          options={({ route }) => ({
+            title: route.params.areaName,
+            headerBackTitle: 'Back',
+          })}
+        />
+        <Stack.Screen
+          name="SelectDeviceType"
+          component={SelectDeviceTypeScreen}
+          options={{
+            title: 'Add device',
+            headerBackTitle: 'Back',
+          }}
+        />
+        <Stack.Screen
+          name="AddDeviceForm"
+          component={AddDeviceFormScreen}
+          options={({ route }) => ({
+            title: route.params.deviceTypeName,
+            headerBackTitle: 'Back',
+          })}
         />
         <Stack.Screen
           name="MainTabs"

@@ -1,0 +1,39 @@
+DEVICE INPUT FIELDS – REFERENCE
+================================
+Fill in input_fields in DEVICE_INPUT_FIELDS.json for each device.
+Each field can have: key, label, type (text|number|toggle|select), required, placeholder, options (for select).
+
+DEVICE IDS BY CATEGORY
+----------------------
+
+Lightings:
+  switch, socket, light, dimmer_light, color_led, led_strips, dimmer, mode_switch
+
+Curtains:
+  curtain_switch, curtain, door, window, roller_shutter, shutter, inching, vertical_blind,
+  tent, rolling_gate, shade, wave_ceiling, vertical, fingerprint
+
+Livings:
+  hanger, valve, sweeper, air_purifier, hygrometer, wrt, fan, exhaust_fan, fish, pm25, purifier
+
+Appliances:
+  air_condition, tv, tv_box, music, amplifier, heater, projector, floor_heater, central_air
+
+Alarms:
+  smoke, gas, magnet, ir_sensor, emergency, window_sensor, ir_radiation, ir_fence,
+  water_sensor, audible_alarm, security_key, carbon
+
+EXAMPLE – Switch with custom fields:
+  "id": "switch",
+  "name": "Switch",
+  "category": "Lightings",
+  "input_fields": [
+    { "key": "device_name", "label": "Device name", "type": "text", "required": true },
+    { "key": "default_state", "label": "Default state", "type": "toggle", "required": false }
+  ]
+
+EXAMPLE – Select field:
+  { "key": "room", "label": "Room", "type": "select", "required": false, "options": [
+    { "value": "living", "label": "Living room" },
+    { "value": "bedroom", "label": "Bedroom" }
+  ]}

@@ -6,6 +6,9 @@ import { CompositeNavigationProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Sidebar from '../../components/ui/Sidebar';
 import { RootStackParamList, TabParamList } from '../../navigation/types';
+import { useGateways } from '../../contexts/GatewayContext';
+import { useAreas } from '../../contexts/AreaContext';
+import type { Area } from '../../contexts/AreaContext';
 
 type AreaScreenProps = {
   navigation: CompositeNavigationProp<
@@ -16,6 +19,11 @@ type AreaScreenProps = {
 
 const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
   const [sidebarVisible, setSidebarVisible] = useState(false);
+  const { selectedGateway } = useGateways();
+  const { getAreasByGatewayId } = useAreas();
+  const rootNav = navigation.getParent() as NativeStackNavigationProp<RootStackParamList> | undefined;
+
+  const areas = selectedGateway ? getAreasByGatewayId(selectedGateway.id) : [];
 
   const sidebarOptions = [
     {
@@ -40,34 +48,103 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
     });
   }, [navigation]);
 
+  const handleAddArea = () => {
+    rootNav?.navigate('AddArea');
+  };
+
+  const handleAreaPress = (area: Area) => {
+    rootNav?.navigate('Device', { areaId: area.id, areaName: area.name });
+  };
+
+  if (!selectedGateway) {
+    return (
+      <>
+        <ScrollView className="flex-1 bg-white">
+          <View className="flex-1 justify-center items-center px-6 py-12">
+            <View className="w-20 h-20 bg-gray-100 rounded-full justify-center items-center mb-4">
+              <Ionicons name="location-outline" size={40} color="#6B6B6B" />
+            </View>
+            <Text className="text-lg font-semibold text-gray-900 mb-2">No gateway selected</Text>
+            <Text className="text-base text-gray-600 text-center max-w-xs">
+              Select a gateway in the Gateway tab. Area is separate for each gateway.
+            </Text>
+          </View>
+        </ScrollView>
+        <Sidebar
+          visible={sidebarVisible}
+          onClose={() => setSidebarVisible(false)}
+          options={sidebarOptions}
+        />
+      </>
+    );
+  }
+
+  if (areas.length === 0) {
+    return (
+      <>
+        <ScrollView className="flex-1 bg-white">
+          <View className="flex-1 justify-center items-center px-6 py-12">
+            <Text className="text-sm text-gray-500 mb-2">Area for: {selectedGateway.name}</Text>
+            <View className="items-center mb-8">
+              <View className="w-20 h-20 bg-gray-100 rounded-full justify-center items-center mb-4">
+                <Ionicons name="location-outline" size={40} color="#6B6B6B" />
+              </View>
+              <Text className="text-2xl font-semibold text-gray-900 mb-2">No Areas</Text>
+              <Text className="text-base text-gray-600 text-center max-w-xs">
+                Create areas to organize your smart home devices. Tap an area to manage its devices.
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={handleAddArea}
+              className="bg-red-800 h-14 rounded-xl justify-center items-center px-6 w-full max-w-xs"
+              activeOpacity={0.8}
+            >
+              <Text className="text-base font-semibold text-white">Add Area</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+        <Sidebar
+          visible={sidebarVisible}
+          onClose={() => setSidebarVisible(false)}
+          options={sidebarOptions}
+        />
+      </>
+    );
+  }
+
   return (
     <>
-    <ScrollView className="flex-1 bg-white">
-      <View className="flex-1 justify-center items-center px-6 py-12">
-        <View className="items-center mb-8">
-          <View className="w-20 h-20 bg-gray-100 rounded-full justify-center items-center mb-4">
-            <Ionicons name="location-outline" size={40} color="#6B6B6B" />
-          </View>
-          <Text className="text-2xl font-semibold text-gray-900 mb-2">No Areas</Text>
-          <Text className="text-base text-gray-600 text-center max-w-xs">
-            Create areas to organize your smart home devices by location
-          </Text>
-        </View>
-
+      <ScrollView className="flex-1 bg-white" contentContainerStyle={{ padding: 24 }}>
+        <Text className="text-sm text-gray-500 mb-1">Area for: {selectedGateway.name}</Text>
+        <Text className="text-lg font-semibold text-gray-900 mb-4">All areas</Text>
+        <Text className="text-sm text-gray-600 mb-4">
+          Tap an area to view and add devices.
+        </Text>
+        {areas.map((area) => (
+          <TouchableOpacity
+            key={area.id}
+            onPress={() => handleAreaPress(area)}
+            activeOpacity={0.8}
+            className="flex-row items-center justify-between py-4 px-4 mb-3 rounded-xl border-2 border-gray-200 bg-white"
+          >
+            <Text className="text-base font-semibold text-gray-900">{area.name}</Text>
+            <Ionicons name="chevron-forward" size={22} color="#6B6B6B" />
+          </TouchableOpacity>
+        ))}
         <TouchableOpacity
-          className="bg-red-800 h-14 rounded-xl justify-center items-center px-6 w-full max-w-xs"
+          onPress={handleAddArea}
+          className="mt-4 h-14 rounded-xl border-2 border-dashed border-gray-300 flex-row justify-center items-center"
           activeOpacity={0.8}
         >
-          <Text className="text-base font-semibold text-white">Add Area</Text>
+          <Ionicons name="add-circle-outline" size={24} color="#6B6B6B" />
+          <Text className="text-base font-medium text-gray-600 ml-2">Add Area</Text>
         </TouchableOpacity>
-      </View>
-    </ScrollView>
-
-    <Sidebar
-      visible={sidebarVisible}
-      onClose={() => setSidebarVisible(false)}
-      options={sidebarOptions}
-    />
+      </ScrollView>
+      <Sidebar
+        visible={sidebarVisible}
+        onClose={() => setSidebarVisible(false)}
+        options={sidebarOptions}
+      />
     </>
   );
 };

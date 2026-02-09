@@ -1,0 +1,313 @@
+================================================================================
+DEVICE INPUT FIELDS – TEXT LIST
+================================================================================
+For each device below, list all input fields. Field types: text | number | toggle | select.
+For select fields, also list options (value, label). Mark required: yes/no.
+
+================================================================================
+LIGHTINGS
+================================================================================
+
+1. Switch (id: switch)
+   Input fields:
+     - 
+     - 
+     - 
+
+2. Socket (id: socket)
+   Input fields:
+     - 
+     - 
+
+3. Light (id: light)
+   Input fields:
+     - 
+     - 
+
+4. Dimmer Light (id: dimmer_light)
+   Input fields:
+     - 
+     - 
+
+5. Color LED (id: color_led)
+   Input fields:
+     - 
+     - 
+
+6. LED Strips (id: led_strips)
+   Input fields:
+     - 
+     - 
+
+7. Dimmer (id: dimmer)
+   Input fields:
+     - 
+     - 
+
+8. Mode Switch (id: mode_switch)
+   Input fields:
+     - 
+     - 
+
+================================================================================
+CURTAINS
+================================================================================
+
+9. Curtain Switch (id: curtain_switch)
+   Input fields:
+     - 
+     - 
+
+10. Curtain (id: curtain)
+    Input fields:
+     - 
+     - 
+
+11. Door (id: door)
+    Input fields:
+     - 
+     - 
+
+12. Window (id: window)
+    Input fields:
+     - 
+     - 
+
+13. Roller Shutter (id: roller_shutter)
+    Input fields:
+     - 
+     - 
+
+14. Shutter (id: shutter)
+    Input fields:
+     - 
+     - 
+
+15. Inching (id: inching)
+    Input fields:
+     - 
+     - 
+
+16. Vertical Blind (id: vertical_blind)
+    Input fields:
+     - 
+     - 
+
+17. Tent (id: tent)
+    Input fields:
+     - 
+     - 
+
+18. Rolling Gate (id: rolling_gate)
+    Input fields:
+     - 
+     - 
+
+19. Shade (id: shade)
+    Input fields:
+     - 
+     - 
+
+20. Wave Ceiling (id: wave_ceiling)
+    Input fields:
+     - 
+     - 
+
+21. Vertical (id: vertical)
+    Input fields:
+     - 
+     - 
+
+22. Fingerprint (id: fingerprint)
+    Input fields:
+     - 
+     - 
+
+================================================================================
+LIVINGS
+================================================================================
+
+23. Hanger (id: hanger)
+    Input fields:
+     - 
+     - 
+
+24. Valve (id: valve)
+    Input fields:
+     - 
+     - 
+
+25. Sweeper (id: sweeper)
+    Input fields:
+     - 
+     - 
+
+26. Air Purifier (id: air_purifier)
+    Input fields:
+     - 
+     - 
+
+27. Hygrometer (id: hygrometer)
+    Input fields:
+     - 
+     - 
+
+28. W.R.T (id: wrt)
+    Input fields:
+     - 
+     - 
+
+29. Fan (id: fan)
+    Input fields:
+     - 
+     - 
+
+30. Exhaust Fan (id: exhaust_fan)
+    Input fields:
+     - 
+     - 
+
+31. Fish (id: fish)
+    Input fields:
+     - 
+     - 
+
+32. PM2.5 (id: pm25)
+    Input fields:
+     - 
+     - 
+
+33. Purifier (id: purifier)
+    Input fields:
+     - 
+     - 
+
+================================================================================
+APPLIANCES
+================================================================================
+
+34. Air-condition (id: air_condition)
+    Input fields:
+     - 
+     - 
+
+35. TV (id: tv)
+    Input fields:
+     - 
+     - 
+
+36. TV Box (id: tv_box)
+    Input fields:
+     - 
+     - 
+
+37. Music (id: music)
+    Input fields:
+     - 
+     - 
+
+38. Amplifier (id: amplifier)
+    Input fields:
+     - 
+     - 
+
+39. Heater (id: heater)
+    Input fields:
+     - 
+     - 
+
+40. Projector (id: projector)
+    Input fields:
+     - 
+     - 
+
+41. Floor Heater (id: floor_heater)
+    Input fields:
+     - 
+     - 
+
+42. Central Air (id: central_air)
+    Input fields:
+     - 
+     - 
+
+================================================================================
+ALARMS
+================================================================================
+
+43. Smoke (id: smoke)
+    Input fields:
+     - 
+     - 
+
+44. Gas (id: gas)
+    Input fields:
+     - 
+     - 
+
+45. Magnet (id: magnet)
+    Input fields:
+     - 
+     - 
+
+46. IR Sensor (id: ir_sensor)
+    Input fields:
+     - 
+     - 
+
+47. Emergency (id: emergency)
+    Input fields:
+     - 
+     - 
+
+48. Window (id: window_sensor)
+    Input fields:
+     - 
+     - 
+
+49. IR Radiation (id: ir_radiation)
+    Input fields:
+     - 
+     - 
+
+50. IR Fence (id: ir_fence)
+    Input fields:
+     - 
+     - 
+
+51. Water Sensor (id: water_sensor)
+    Input fields:
+     - 
+     - 
+
+52. Audible Alarm (id: audible_alarm)
+    Input fields:
+     - 
+     - 
+
+53. Security Key (id: security_key)
+    Input fields:
+     - 
+     - 
+
+54. Carbon (id: carbon)
+    Input fields:
+     - 
+     - 
+
+================================================================================
+FIELD FORMAT (use when filling in above)
+================================================================================
+  key: unique_key_snake_case
+  label: Label shown in UI
+  type: text | number | toggle | select
+  required: yes | no
+  placeholder: (optional, for text/number)
+  options: (for select only) value, label per line
+
+Example for Switch:
+  - key: device_name, label: Device name, type: text, required: yes
+  - key: default_state, label: Default state (ON/OFF), type: toggle, required: no
+  - key: room, label: Room, type: select, required: no; options: living|Living room, bedroom|Bedroom
+
+================================================================================
