@@ -1,0 +1,76 @@
+import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
+import { storage } from '../utils/storage';
+
+export type Device = {
+  id: string;
+  name: string;
+  areaId: string;
+};
+
+type DeviceContextType = {
+  devices: Device[];
+  addDevice: (name: string, areaId: string) => Promise<void>;
+  removeDevice: (id: string) => Promise<void>;
+  getDevicesByAreaId: (areaId: string) => Device[];
+};
+
+const DEVICES_STORAGE_KEY = 'domotics_devices';
+
+const DeviceContext = createContext<DeviceContextType | undefined>(undefined);
+
+export const DeviceProvider = ({ children }: { children: ReactNode }) => {
+  const [devices, setDevices] = useState<Device[]>([]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const raw = await storage.getItem(DEVICES_STORAGE_KEY);
+        if (raw) {
+          const list = JSON.parse(raw) as Device[];
+          setDevices(Array.isArray(list) ? list : []);
+        }
+      } catch (_) {}
+    })();
+  }, []);
+
+  const persistDevices = useCallback(async (list: Device[]) => {
+    setDevices(list);
+    await storage.setItem(DEVICES_STORAGE_KEY, JSON.stringify(list));
+  }, []);
+
+  const addDevice = useCallback(
+    async (name: string, areaId: string) => {
+      const id = `device_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+      const newDevice: Device = { id, name: name.trim(), areaId };
+      await persistDevices([...devices, newDevice]);
+    },
+    [devices, persistDevices]
+  );
+
+  const removeDevice = useCallback(
+    async (id: string) => {
+      await persistDevices(devices.filter((d) => d.id !== id));
+    },
+    [devices, persistDevices]
+  );
+
+  const getDevicesByAreaId = useCallback(
+    (areaId: string) => devices.filter((d) => d.areaId === areaId),
+    [devices]
+  );
+
+  const value: DeviceContextType = {
+    devices,
+    addDevice,
+    removeDevice,
+    getDevicesByAreaId,
+  };
+
+  return <DeviceContext.Provider value={value}>{children}</DeviceContext.Provider>;
+};
+
+export const useDevices = (): DeviceContextType => {
+  const ctx = useContext(DeviceContext);
+  if (ctx === undefined) throw new Error('useDevices must be used within DeviceProvider');
+  return ctx;
+};

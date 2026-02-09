@@ -13,6 +13,8 @@ export type RootStackParamList = {
   TestHygieneAgent: undefined;
   AvatarSettings: undefined;
   AddGateway: undefined;
+  AddArea: undefined;
+  Device: { areaId: string; areaName: string };
   MainTabs: undefined;
 };
 

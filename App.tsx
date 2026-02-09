@@ -11,6 +11,8 @@ import { RootNavigator } from './src/navigation';
 import { colors } from './src/theme';
 import { AuthProvider } from './src/contexts/AuthContext';
 import { GatewayProvider } from './src/contexts/GatewayContext';
+import { AreaProvider } from './src/contexts/AreaContext';
+import { DeviceProvider } from './src/contexts/DeviceContext';
 
 const App = () => {
   const [fontsLoaded] = useFonts({
@@ -30,8 +32,12 @@ const App = () => {
   return (
     <AuthProvider>
       <GatewayProvider>
-        <RootNavigator />
-        <StatusBar style="dark" />
+        <AreaProvider>
+          <DeviceProvider>
+            <RootNavigator />
+            <StatusBar style="dark" />
+          </DeviceProvider>
+        </AreaProvider>
       </GatewayProvider>
     </AuthProvider>
   );

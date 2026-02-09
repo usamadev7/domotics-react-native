@@ -11,6 +11,8 @@ import {
   TestHygieneAgentScreen,
 } from '../screens/hygiene';
 import { AddGatewayScreen } from '../screens/gateway';
+import { AddAreaScreen } from '../screens/area';
+import { DeviceScreen } from '../screens/device';
 import TabNavigator from './TabNavigator';
 import { RootStackParamList } from './types';
 import { colors } from '../theme';
@@ -188,6 +190,22 @@ const RootNavigator = () => {
             title: 'Add Gateway',
             headerBackTitle: 'Back',
           }}
+        />
+        <Stack.Screen
+          name="AddArea"
+          component={AddAreaScreen}
+          options={{
+            title: 'Add Area',
+            headerBackTitle: 'Back',
+          }}
+        />
+        <Stack.Screen
+          name="Device"
+          component={DeviceScreen}
+          options={({ route }) => ({
+            title: route.params.areaName,
+            headerBackTitle: 'Back',
+          })}
         />
         <Stack.Screen
           name="MainTabs"
