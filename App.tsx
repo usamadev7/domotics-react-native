@@ -10,6 +10,7 @@ import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { RootNavigator } from './src/navigation';
 import { colors } from './src/theme';
 import { AuthProvider } from './src/contexts/AuthContext';
+import { GatewayProvider } from './src/contexts/GatewayContext';
 
 const App = () => {
   const [fontsLoaded] = useFonts({
@@ -28,8 +29,10 @@ const App = () => {
 
   return (
     <AuthProvider>
-      <RootNavigator />
-      <StatusBar style="dark" />
+      <GatewayProvider>
+        <RootNavigator />
+        <StatusBar style="dark" />
+      </GatewayProvider>
     </AuthProvider>
   );
 };

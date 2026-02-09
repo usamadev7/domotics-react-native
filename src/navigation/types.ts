@@ -12,6 +12,7 @@ export type RootStackParamList = {
   AgentPermissions: undefined;
   TestHygieneAgent: undefined;
   AvatarSettings: undefined;
+  AddGateway: undefined;
   MainTabs: undefined;
 };
 

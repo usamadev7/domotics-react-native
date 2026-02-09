@@ -10,6 +10,7 @@ import {
   AgentPermissionsScreen,
   TestHygieneAgentScreen,
 } from '../screens/hygiene';
+import { AddGatewayScreen } from '../screens/gateway';
 import TabNavigator from './TabNavigator';
 import { RootStackParamList } from './types';
 import { colors } from '../theme';
@@ -178,6 +179,14 @@ const RootNavigator = () => {
           component={AvatarSettingsScreen}
           options={{
             title: 'Your Avatar',
+          }}
+        />
+        <Stack.Screen
+          name="AddGateway"
+          component={AddGatewayScreen}
+          options={{
+            title: 'Add Gateway',
+            headerBackTitle: 'Back',
           }}
         />
         <Stack.Screen
