@@ -12,7 +12,7 @@ import {
 } from '../screens/hygiene';
 import { AddGatewayScreen } from '../screens/gateway';
 import { AddAreaScreen } from '../screens/area';
-import { DeviceScreen } from '../screens/device';
+import { DeviceScreen, SelectDeviceTypeScreen, AddDeviceFormScreen } from '../screens/device';
 import TabNavigator from './TabNavigator';
 import { RootStackParamList } from './types';
 import { colors } from '../theme';
@@ -204,6 +204,22 @@ const RootNavigator = () => {
           component={DeviceScreen}
           options={({ route }) => ({
             title: route.params.areaName,
+            headerBackTitle: 'Back',
+          })}
+        />
+        <Stack.Screen
+          name="SelectDeviceType"
+          component={SelectDeviceTypeScreen}
+          options={{
+            title: 'Add device',
+            headerBackTitle: 'Back',
+          }}
+        />
+        <Stack.Screen
+          name="AddDeviceForm"
+          component={AddDeviceFormScreen}
+          options={({ route }) => ({
+            title: route.params.deviceTypeName,
             headerBackTitle: 'Back',
           })}
         />

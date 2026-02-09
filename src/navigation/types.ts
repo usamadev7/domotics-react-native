@@ -15,6 +15,13 @@ export type RootStackParamList = {
   AddGateway: undefined;
   AddArea: undefined;
   Device: { areaId: string; areaName: string };
+  SelectDeviceType: { areaId: string; areaName: string };
+  AddDeviceForm: {
+    areaId: string;
+    areaName: string;
+    deviceTypeId: string;
+    deviceTypeName: string;
+  };
   MainTabs: undefined;
 };
 

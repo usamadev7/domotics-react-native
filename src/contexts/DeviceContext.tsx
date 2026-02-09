@@ -5,11 +5,12 @@ export type Device = {
   id: string;
   name: string;
   areaId: string;
+  deviceTypeId: string;
 };
 
 type DeviceContextType = {
   devices: Device[];
-  addDevice: (name: string, areaId: string) => Promise<void>;
+  addDevice: (name: string, areaId: string, deviceTypeId: string) => Promise<void>;
   removeDevice: (id: string) => Promise<void>;
   getDevicesByAreaId: (areaId: string) => Device[];
 };
@@ -27,7 +28,11 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
         const raw = await storage.getItem(DEVICES_STORAGE_KEY);
         if (raw) {
           const list = JSON.parse(raw) as Device[];
-          setDevices(Array.isArray(list) ? list : []);
+          const normalized = (Array.isArray(list) ? list : []).map((d) => ({
+            ...d,
+            deviceTypeId: d.deviceTypeId ?? 'switch',
+          }));
+          setDevices(normalized);
         }
       } catch (_) {}
     })();
@@ -39,9 +44,9 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const addDevice = useCallback(
-    async (name: string, areaId: string) => {
+    async (name: string, areaId: string, deviceTypeId: string) => {
       const id = `device_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-      const newDevice: Device = { id, name: name.trim(), areaId };
+      const newDevice: Device = { id, name: name.trim(), areaId, deviceTypeId };
       await persistDevices([...devices, newDevice]);
     },
     [devices, persistDevices]
