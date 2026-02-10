@@ -123,10 +123,36 @@ export async function stopStreaming(sessionToken: string, sessionId: string): Pr
   }
 }
 
+export async function sendStreamingTask(
+  sessionToken: string,
+  sessionId: string,
+  text: string,
+  taskType: 'talk' | 'repeat' = 'talk',
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/streaming.task`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sessionToken}`,
+    },
+    body: JSON.stringify({
+      session_id: sessionId,
+      text,
+      task_type: taskType,
+      task_mode: 'async',
+    }),
+  });
+
+  if (!res.ok) {
+    const textBody = await res.text();
+    throw new Error(`Failed to send streaming task: ${res.status} ${textBody}`);
+  }
+}
+
 export function getStreamingChatWsUrl(
   sessionId: string,
   sessionToken: string,
-  options?: { openingText?: string; sttLanguage?: string },
+  options?: { openingText?: string; sttLanguage?: string; archVersion?: 'v2' },
 ): string {
   const params = new URLSearchParams({
     session_id: sessionId,
@@ -134,6 +160,9 @@ export function getStreamingChatWsUrl(
     silence_response: 'false',
     stt_language: options?.sttLanguage || 'en',
   });
+  if (options?.archVersion) {
+    params.set('arch_version', options.archVersion);
+  }
 
   if (options?.openingText) {
     params.set('opening_text', options.openingText);

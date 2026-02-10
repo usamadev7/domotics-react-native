@@ -14,7 +14,7 @@ type DeviceScreenProps = {
 
 const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
   const { areaId, areaName } = route.params;
-  const { getDevicesByAreaId } = useDevices();
+  const { getDevicesByAreaId, setDevicePower } = useDevices();
   const devices = getDevicesByAreaId(areaId);
 
   const handleAddDevice = () => {
@@ -66,6 +66,15 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
                     <Text className="text-sm text-gray-500">{typeInfo.name}</Text>
                   )}
                 </View>
+                <TouchableOpacity
+                  onPress={() => setDevicePower(d.id, !d.isOn)}
+                  className={`px-3 py-1.5 rounded-full mr-2 ${d.isOn ? 'bg-green-100' : 'bg-gray-200'}`}
+                  activeOpacity={0.8}
+                >
+                  <Text className={`text-xs font-semibold ${d.isOn ? 'text-green-700' : 'text-gray-600'}`}>
+                    {d.isOn ? 'ON' : 'OFF'}
+                  </Text>
+                </TouchableOpacity>
                 <Ionicons name="chevron-forward" size={20} color="#9B9B9B" />
               </TouchableOpacity>
             );

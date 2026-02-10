@@ -9,6 +9,7 @@ import {
   startStreaming,
   stopStreaming,
   getStreamingChatWsUrl,
+  sendStreamingTask,
 } from '../services/heygenApi';
 
 export type StreamStatus =
@@ -33,9 +34,17 @@ export interface UseHeyGenStreamReturn {
   connect: (gender: AgentGender) => Promise<void>;
   disconnect: () => Promise<void>;
   sendAudioChunk: (audioData: ArrayBuffer | string) => Promise<void>;
+  speakText: (text: string) => Promise<void>;
   onAudioReceived?: (audioData: ArrayBuffer) => void;
   onVideoReceived?: (videoData: ArrayBuffer) => void;
 }
+
+export type TranscriptSource = 'user' | 'avatar' | 'event';
+export type TranscriptEvent = {
+  source: TranscriptSource;
+  text: string;
+  rawType: string;
+};
 
 /**
  * Hook for managing HeyGen Interactive Avatar Streaming API connection
@@ -49,6 +58,7 @@ export const useHeyGenStream = (
   onAudioReceived?: (audioData: ArrayBuffer) => void,
   onVideoReceived?: (videoData: ArrayBuffer) => void,
   onDebug?: (message: string) => void,
+  onTranscript?: (event: TranscriptEvent) => void,
 ): UseHeyGenStreamReturn => {
   const [state, setState] = useState<HeyGenStreamState>({
     status: 'idle',
@@ -65,13 +75,15 @@ export const useHeyGenStream = (
   const audioCallbackRef = useRef(onAudioReceived);
   const videoCallbackRef = useRef(onVideoReceived);
   const debugCallbackRef = useRef(onDebug);
+  const transcriptCallbackRef = useRef(onTranscript);
 
   // Update callbacks when they change
   useEffect(() => {
     audioCallbackRef.current = onAudioReceived;
     videoCallbackRef.current = onVideoReceived;
     debugCallbackRef.current = onDebug;
-  }, [onAudioReceived, onVideoReceived, onDebug]);
+    transcriptCallbackRef.current = onTranscript;
+  }, [onAudioReceived, onVideoReceived, onDebug, onTranscript]);
 
   const debug = useCallback((message: string) => {
     debugCallbackRef.current?.(message);
@@ -181,6 +193,7 @@ export const useHeyGenStream = (
       const wsUrl = getStreamingChatWsUrl(sessionData.session_id, sessionToken, {
         openingText: 'Hello, how can I help you?',
         sttLanguage: 'en',
+        archVersion: 'v2',
       });
       debug('[heygen] connecting streaming.chat websocket…');
 
@@ -267,12 +280,12 @@ export const useHeyGenStream = (
             }
           } else if (typeof event.data === 'string') {
             const message = JSON.parse(event.data);
-            const type = message?.type ? String(message.type) : 'unknown';
+            const type = String(message?.type ?? message?.event_type ?? 'unknown');
             const transcript = extractTranscript(message);
             if (transcript) {
               // Try to tag if this is user or avatar speech.
               const lower = type.toLowerCase();
-              const who = lower.includes('user')
+              const who: TranscriptSource = lower.includes('user')
                 ? 'user'
                 : lower.includes('avatar')
                   ? 'avatar'
@@ -283,6 +296,11 @@ export const useHeyGenStream = (
               console.log(line);
               // Also mirror to in-app debug panel
               debug(line);
+              transcriptCallbackRef.current?.({
+                source: who,
+                text: transcript,
+                rawType: type,
+              });
             } else {
               // Still log the event type so we can see activity.
               debug(`[heygen] ws type=${type} ${safeSnippet(message)}`);
@@ -457,6 +475,14 @@ export const useHeyGenStream = (
     }
   }, []);
 
+  const speakText = useCallback(async (text: string): Promise<void> => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const session = sessionRef.current;
+    if (!session) throw new Error('Session not initialized');
+    await sendStreamingTask(session.sessionToken, session.sessionId, trimmed, 'talk');
+  }, []);
+
   const disconnect = useCallback(async () => {
     if (reconnectTimeoutRef.current) {
       clearTimeout(reconnectTimeoutRef.current);
@@ -499,5 +525,6 @@ export const useHeyGenStream = (
     connect,
     disconnect,
     sendAudioChunk,
+    speakText,
   };
 };

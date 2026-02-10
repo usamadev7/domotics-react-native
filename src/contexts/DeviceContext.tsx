@@ -6,12 +6,14 @@ export type Device = {
   name: string;
   areaId: string;
   deviceTypeId: string;
+  isOn?: boolean;
 };
 
 type DeviceContextType = {
   devices: Device[];
   addDevice: (name: string, areaId: string, deviceTypeId: string) => Promise<void>;
   removeDevice: (id: string) => Promise<void>;
+  setDevicePower: (id: string, isOn: boolean) => Promise<void>;
   getDevicesByAreaId: (areaId: string) => Device[];
 };
 
@@ -31,6 +33,7 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
           const normalized = (Array.isArray(list) ? list : []).map((d) => ({
             ...d,
             deviceTypeId: d.deviceTypeId ?? 'switch',
+            isOn: typeof d.isOn === 'boolean' ? d.isOn : false,
           }));
           setDevices(normalized);
         }
@@ -46,7 +49,7 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
   const addDevice = useCallback(
     async (name: string, areaId: string, deviceTypeId: string) => {
       const id = `device_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-      const newDevice: Device = { id, name: name.trim(), areaId, deviceTypeId };
+      const newDevice: Device = { id, name: name.trim(), areaId, deviceTypeId, isOn: false };
       await persistDevices([...devices, newDevice]);
     },
     [devices, persistDevices]
@@ -64,10 +67,20 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
     [devices]
   );
 
+  const setDevicePower = useCallback(
+    async (id: string, isOn: boolean) => {
+      await persistDevices(
+        devices.map((d) => (d.id === id ? { ...d, isOn } : d))
+      );
+    },
+    [devices, persistDevices]
+  );
+
   const value: DeviceContextType = {
     devices,
     addDevice,
     removeDevice,
+    setDevicePower,
     getDevicesByAreaId,
   };
 

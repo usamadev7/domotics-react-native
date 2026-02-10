@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, TouchableOpacity, StyleSheet } from 'react-native';
 import {
   LiveKitRoom,
@@ -11,9 +11,10 @@ import {
   AudioSession,
 } from '@livekit/react-native';
 import { RoomEvent, Track } from 'livekit-client';
-import { useHeyGenStream, StreamStatus } from '../../hooks/useHeyGenStream';
+import { useHeyGenStream, StreamStatus, TranscriptEvent } from '../../hooks/useHeyGenStream';
 import { useHeyGenVoiceCapture } from '../../hooks/useHeyGenVoiceCapture';
 import { AgentGender } from '../../constants/heygen';
+import { Device, useDevices } from '../../contexts/DeviceContext';
 import VoiceControls from './VoiceControls';
 import VoiceAnimation from './VoiceAnimation';
 import DebugLogPanel from './DebugLogPanel';
@@ -22,6 +23,38 @@ interface HeyGenSessionProps {
   gender: AgentGender;
   onClose: () => void;
 }
+
+const normalizeText = (value: string): string =>
+  value.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+
+const detectPowerIntent = (value: string): boolean | null => {
+  const text = normalizeText(value);
+  const onPhrases = ['turn on', 'switch on', 'power on', 'open', 'start', 'activate'];
+  const offPhrases = ['turn off', 'switch off', 'power off', 'close', 'stop', 'deactivate'];
+  if (onPhrases.some((p) => text.includes(p))) return true;
+  if (offPhrases.some((p) => text.includes(p))) return false;
+  return null;
+};
+
+const findTargetDevice = (devices: Device[], transcript: string): Device | null => {
+  const text = normalizeText(transcript);
+  let best: { score: number; device: Device } | null = null;
+
+  for (const d of devices) {
+    const name = normalizeText(d.name);
+    if (!name) continue;
+    let score = 0;
+    if (text.includes(name)) score += 10;
+    for (const token of name.split(' ')) {
+      if (token.length < 2) continue;
+      if (text.includes(token)) score += 1;
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { score, device: d };
+    }
+  }
+  return best?.device ?? null;
+};
 
 function AvatarRoomContent({
   gender,
@@ -205,18 +238,57 @@ function AvatarRoomContent({
 }
 
 const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
+  const { devices, setDevicePower } = useDevices();
   const [debugLines, setDebugLines] = useState<string[]>([]);
   const [showDebug, setShowDebug] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pcmLevel, setPcmLevel] = useState(0);
+  const devicesRef = useRef<Device[]>(devices);
+  const lastHandledRef = useRef<{ text: string; ts: number }>({ text: '', ts: 0 });
+  const speakRef = useRef<(text: string) => Promise<void>>(async () => {});
 
   const addDebugLine = useCallback((line: string) => {
     setDebugLines((prev) => [...prev.slice(-98), line]);
   }, []);
 
-  const heyGenStream = useHeyGenStream(undefined, undefined, addDebugLine);
+  useEffect(() => {
+    devicesRef.current = devices;
+  }, [devices]);
+
+  const handleTranscript = useCallback(
+    async (event: TranscriptEvent) => {
+      if (event.source !== 'user') return;
+      const intent = detectPowerIntent(event.text);
+      if (intent === null) return;
+
+      const now = Date.now();
+      const normalized = normalizeText(event.text);
+      if (lastHandledRef.current.text === normalized && now - lastHandledRef.current.ts < 2500) {
+        return;
+      }
+      lastHandledRef.current = { text: normalized, ts: now };
+
+      const target = findTargetDevice(devicesRef.current, event.text);
+      if (!target) {
+        addDebugLine(`[agent-action] no target device found for: "${event.text}"`);
+        await speakRef.current('I heard your command, but I could not find that device.');
+        return;
+      }
+
+      await setDevicePower(target.id, intent);
+      addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${target.name}`);
+      await speakRef.current(`Okay, turning ${intent ? 'on' : 'off'} ${target.name}.`);
+    },
+    [setDevicePower, addDebugLine],
+  );
+
+  const heyGenStream = useHeyGenStream(undefined, undefined, addDebugLine, handleTranscript);
   const streamStatus = heyGenStream.state.status;
+
+  useEffect(() => {
+    speakRef.current = heyGenStream.speakText;
+  }, [heyGenStream.speakText]);
 
   useHeyGenVoiceCapture({
     sendAudioChunk: heyGenStream.sendAudioChunk,
