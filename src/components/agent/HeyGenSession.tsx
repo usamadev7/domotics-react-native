@@ -123,6 +123,7 @@ function AvatarRoomContent({
   error,
   pcmLevel = 0,
   useWebSocketVoice = false,
+  onTranscriptEvent,
 }: {
   gender: AgentGender;
   onClose: () => void;
@@ -134,6 +135,7 @@ function AvatarRoomContent({
   pcmLevel?: number;
   /** When true, we send voice via WebSocket (PCM) only – don’t use LiveKit mic to avoid two consumers. */
   useWebSocketVoice?: boolean;
+  onTranscriptEvent?: (event: TranscriptEvent) => void;
 }) {
   const connectionState = useConnectionState();
   const room = useRoomContext();
@@ -195,6 +197,37 @@ function AvatarRoomContent({
       room.off(RoomEvent.LocalTrackUnpublished, logMicState);
     };
   }, [room, debugLog]);
+
+  useEffect(() => {
+    if (!room || !onTranscriptEvent) return;
+    const onData = (payload: Uint8Array) => {
+      try {
+        const raw = new TextDecoder().decode(payload);
+        const msg = JSON.parse(raw) as any;
+        const rawType = String(msg?.type ?? msg?.event_type ?? 'unknown');
+        const text = typeof msg?.message === 'string' ? msg.message : typeof msg?.text === 'string' ? msg.text : null;
+        if (!text || !text.trim()) return;
+        const lower = rawType.toLowerCase();
+        const source: TranscriptEvent['source'] = lower.includes('user')
+          ? 'user'
+          : lower.includes('avatar')
+            ? 'avatar'
+            : 'event';
+        debugLog(`[LIVEKIT_EVT] ${source} type=${rawType} text="${text.trim()}"`);
+        onTranscriptEvent({
+          source,
+          text: text.trim(),
+          rawType,
+        });
+      } catch {
+        // ignore malformed/unknown room data messages
+      }
+    };
+    room.on(RoomEvent.DataReceived, onData);
+    return () => {
+      room.off(RoomEvent.DataReceived, onData);
+    };
+  }, [room, onTranscriptEvent, debugLog]);
 
   useEffect(() => {
     if (!room || String(connectionState).toLowerCase() !== 'connected') return;
@@ -309,6 +342,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   const selectedGatewayRef = useRef<Gateway | null>(selectedGateway);
   const lastHandledRef = useRef<{ text: string; ts: number }>({ text: '', ts: 0 });
   const speakRef = useRef<(text: string) => Promise<void>>(async () => {});
+  const interruptRef = useRef<() => Promise<void>>(async () => {});
 
   const addDebugLine = useCallback((line: string) => {
     setDebugLines((prev) => [...prev.slice(-98), line]);
@@ -329,7 +363,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
 
   const handleTranscript = useCallback(
     async (event: TranscriptEvent) => {
-      if (event.source !== 'user') return;
+      if (event.source === 'avatar') return;
       const intent = detectPowerIntent(event.text);
       if (intent === null) {
         if (!isHomeInfoQuery(event.text)) return;
@@ -341,6 +375,10 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
         const requestedGateway = findTargetGateway(allGateways, event.text) ?? selectedGatewayRef.current;
         const requestedArea = findTargetArea(allAreas, event.text);
         const normalizedText = normalizeText(event.text);
+        const asksHowMany = normalizedText.includes('how many');
+        const asksGateway = /\bgateways?\b/.test(normalizedText);
+        const asksArea = /\bareas?\b/.test(normalizedText);
+        const asksDevice = /\bdevices?\b/.test(normalizedText);
 
         // Broad hierarchy question: gateway -> areas -> devices
         const wantsHierarchy =
@@ -349,11 +387,13 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
           normalizedText.includes('device');
         if (wantsHierarchy) {
           if (!requestedGateway) {
+            await interruptRef.current();
             await speakRef.current('No gateway is selected yet. Please add or select a gateway first.');
             return;
           }
           const gatewayAreas = allAreas.filter((a) => a.gatewayId === requestedGateway.id);
           if (gatewayAreas.length === 0) {
+            await interruptRef.current();
             await speakRef.current(`${requestedGateway.name} has no areas yet.`);
             return;
           }
@@ -365,20 +405,57 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
               : 'no devices';
             parts.push(`${area.name}: ${deviceText}`);
           }
+          await interruptRef.current();
           await speakRef.current(`In gateway ${requestedGateway.name}, ${parts.join('. ')}`);
           return;
         }
 
-        if (normalizedText.includes('how many gateway')) {
+        if (asksHowMany && asksGateway) {
+          await interruptRef.current();
           await speakRef.current(`You have ${allGateways.length} gateways.`);
+          return;
+        }
+
+        if (asksHowMany && asksArea) {
+          if (!requestedGateway) {
+            await interruptRef.current();
+            await speakRef.current(`You have ${allAreas.length} areas across all gateways.`);
+            return;
+          }
+          const gatewayAreas = allAreas.filter((a) => a.gatewayId === requestedGateway.id);
+          await interruptRef.current();
+          await speakRef.current(`${requestedGateway.name} has ${gatewayAreas.length} areas.`);
+          return;
+        }
+
+        if (asksHowMany && asksDevice) {
+          if (requestedArea) {
+            const areaDevices = allDevices.filter((d) => d.areaId === requestedArea.id);
+            await interruptRef.current();
+            await speakRef.current(`${requestedArea.name} has ${areaDevices.length} devices.`);
+            return;
+          }
+          if (requestedGateway) {
+            const gatewayAreaIds = allAreas
+              .filter((a) => a.gatewayId === requestedGateway.id)
+              .map((a) => a.id);
+            const count = allDevices.filter((d) => gatewayAreaIds.includes(d.areaId)).length;
+            await interruptRef.current();
+            await speakRef.current(`${requestedGateway.name} has ${count} devices.`);
+            return;
+          }
+          await interruptRef.current();
+          await speakRef.current(`You have ${allDevices.length} devices in total.`);
           return;
         }
 
         if (normalizedText.includes('list gateway') || normalizedText.includes('which gateway')) {
           if (allGateways.length === 0) {
+            await interruptRef.current();
             await speakRef.current('You have no gateways yet.');
             return;
           }
+          await interruptRef.current();
           await speakRef.current(`Your gateways are: ${allGateways.map((g) => g.name).join(', ')}`);
           return;
         }
@@ -386,14 +463,17 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
         if (normalizedText.includes('area')) {
           const gw = requestedGateway;
           if (!gw) {
+            await interruptRef.current();
             await speakRef.current('Please tell me which gateway you want, or select one first.');
             return;
           }
           const gatewayAreas = allAreas.filter((a) => a.gatewayId === gw.id);
           if (gatewayAreas.length === 0) {
+            await interruptRef.current();
             await speakRef.current(`${gw.name} has no areas yet.`);
             return;
           }
+          await interruptRef.current();
           await speakRef.current(`Areas in ${gw.name} are: ${gatewayAreas.map((a) => a.name).join(', ')}`);
           return;
         }
@@ -402,9 +482,11 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
           if (requestedArea) {
             const areaDevices = allDevices.filter((d) => d.areaId === requestedArea.id);
             if (areaDevices.length === 0) {
+              await interruptRef.current();
               await speakRef.current(`${requestedArea.name} has no devices yet.`);
               return;
             }
+            await interruptRef.current();
             await speakRef.current(
               `Devices in ${requestedArea.name} are: ${areaDevices
                 .map((d) => `${d.name} (${d.isOn ? 'on' : 'off'})`)
@@ -415,6 +497,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
 
           const gw = requestedGateway;
           if (!gw) {
+            await interruptRef.current();
             await speakRef.current('Please tell me which area or gateway you mean.');
             return;
           }
@@ -425,10 +508,15 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
               return `${a.name}: ${areaDevices.length ? areaDevices.map((d) => d.name).join(', ') : 'no devices'}`;
             })
             .join('. ');
+          await interruptRef.current();
           await speakRef.current(`Devices in gateway ${gw.name}. ${byArea}`);
           return;
         }
 
+        await interruptRef.current();
+        await speakRef.current(
+          'I can check gateways, areas, and devices from your app. For example: how many gateways do I have, which areas are in this gateway, or which devices are in living room.',
+        );
         return;
       }
 
@@ -442,12 +530,14 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
       const target = findTargetDevice(devicesRef.current, event.text);
       if (!target) {
         addDebugLine(`[agent-action] no target device found for: "${event.text}"`);
+        await interruptRef.current();
         await speakRef.current('I heard your command, but I could not find that device.');
         return;
       }
 
       await setDevicePower(target.id, intent);
       addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${target.name}`);
+      await interruptRef.current();
       await speakRef.current(`Okay, turning ${intent ? 'on' : 'off'} ${target.name}.`);
     },
     [setDevicePower, addDebugLine],
@@ -458,7 +548,8 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
 
   useEffect(() => {
     speakRef.current = heyGenStream.speakText;
-  }, [heyGenStream.speakText]);
+    interruptRef.current = heyGenStream.interruptAvatar;
+  }, [heyGenStream.speakText, heyGenStream.interruptAvatar]);
 
   useHeyGenVoiceCapture({
     sendAudioChunk: heyGenStream.sendAudioChunk,
@@ -550,6 +641,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
             error={error}
             pcmLevel={pcmLevel}
             useWebSocketVoice={heyGenStream.state.isConnected}
+            onTranscriptEvent={handleTranscript}
           />
           <View className="py-3 flex-row justify-center">
             <TouchableOpacity

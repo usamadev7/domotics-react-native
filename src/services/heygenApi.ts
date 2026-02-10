@@ -149,6 +149,23 @@ export async function sendStreamingTask(
   }
 }
 
+export async function interruptStreaming(sessionToken: string, sessionId: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/streaming.interrupt`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${sessionToken}`,
+    },
+    body: JSON.stringify({
+      session_id: sessionId,
+    }),
+  });
+  if (!res.ok) {
+    const textBody = await res.text();
+    throw new Error(`Failed to interrupt streaming: ${res.status} ${textBody}`);
+  }
+}
+
 export function getStreamingChatWsUrl(
   sessionId: string,
   sessionToken: string,

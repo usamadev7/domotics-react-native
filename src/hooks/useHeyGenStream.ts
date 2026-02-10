@@ -10,6 +10,7 @@ import {
   stopStreaming,
   getStreamingChatWsUrl,
   sendStreamingTask,
+  interruptStreaming,
 } from '../services/heygenApi';
 
 export type StreamStatus =
@@ -35,6 +36,7 @@ export interface UseHeyGenStreamReturn {
   disconnect: () => Promise<void>;
   sendAudioChunk: (audioData: ArrayBuffer | string) => Promise<void>;
   speakText: (text: string) => Promise<void>;
+  interruptAvatar: () => Promise<void>;
   onAudioReceived?: (audioData: ArrayBuffer) => void;
   onVideoReceived?: (videoData: ArrayBuffer) => void;
 }
@@ -480,7 +482,18 @@ export const useHeyGenStream = (
     if (!trimmed) return;
     const session = sessionRef.current;
     if (!session) throw new Error('Session not initialized');
-    await sendStreamingTask(session.sessionToken, session.sessionId, trimmed, 'talk');
+    // Use repeat for deterministic app-driven responses (avoid LLM drifting away from app data).
+    await sendStreamingTask(session.sessionToken, session.sessionId, trimmed, 'repeat');
+  }, []);
+
+  const interruptAvatar = useCallback(async (): Promise<void> => {
+    const session = sessionRef.current;
+    if (!session) return;
+    try {
+      await interruptStreaming(session.sessionToken, session.sessionId);
+    } catch {
+      // best-effort interrupt only
+    }
   }, []);
 
   const disconnect = useCallback(async () => {
@@ -526,5 +539,6 @@ export const useHeyGenStream = (
     disconnect,
     sendAudioChunk,
     speakText,
+    interruptAvatar,
   };
 };
