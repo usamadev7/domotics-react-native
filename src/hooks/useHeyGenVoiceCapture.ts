@@ -1,53 +1,51 @@
 /**
- * Captures microphone PCM at 24kHz mono and sends to HeyGen via sendAudioChunk (WebSocket).
- * HeyGen expects PCM 16-bit 24kHz base64 for streaming.chat voice input.
+ * Captures microphone PCM at 16kHz mono and sends raw S16 bytes to HeyGen.
+ * The websocket layer protobuf-encodes these bytes into pipecat.Frame.
  */
 import { useEffect, useRef } from 'react';
 import { AudioRecorder, AudioManager } from 'react-native-audio-api';
 
-const HEYGEN_SAMPLE_RATE = 24000;
-const BUFFER_DURATION_SEC = 0.1;
-const BUFFER_LENGTH = Math.floor(HEYGEN_SAMPLE_RATE * BUFFER_DURATION_SEC);
+const HEYGEN_SAMPLE_RATE = 16000;
+const BUFFER_LENGTH = 512;
 
-function float32ToInt16PcmBase64(float32Array: Float32Array): string {
+function float32ToS16PcmBuffer(float32Array: Float32Array): ArrayBuffer {
   const len = float32Array.length;
   const int16 = new Int16Array(len);
   for (let i = 0; i < len; i++) {
     const s = Math.max(-32768, Math.min(32767, Math.floor(float32Array[i] * 32768)));
     int16[i] = s;
   }
-  const uint8 = new Uint8Array(int16.buffer);
-  const chars =
-    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  let out = '';
-  for (let i = 0; i < uint8.length; i += 3) {
-    const a = uint8[i] ?? 0;
-    const b = uint8[i + 1] ?? 0;
-    const c = uint8[i + 2] ?? 0;
-    out += chars[a >> 2];
-    out += chars[((a & 3) << 4) | (b >> 4)];
-    out += i + 1 < uint8.length ? chars[((b & 15) << 2) | (c >> 6)] : '=';
-    out += i + 2 < uint8.length ? chars[c & 63] : '=';
-  }
-  return out;
+  return int16.buffer;
 }
 
 export interface UseHeyGenVoiceCaptureOptions {
   sendAudioChunk: (data: ArrayBuffer | string) => Promise<void>;
   enabled: boolean;
   onDebug?: (message: string) => void;
+  /** Callback with 0–1 level so the UI can show a volume bar when using WebSocket voice (LiveKit mic may be unused). */
+  onLevel?: (level: number) => void;
+}
+
+function rmsLevel(float32: Float32Array): number {
+  if (float32.length === 0) return 0;
+  let sum = 0;
+  for (let i = 0; i < float32.length; i++) sum += float32[i] * float32[i];
+  return Math.min(1, Math.sqrt(sum / float32.length) * 4);
 }
 
 export function useHeyGenVoiceCapture({
   sendAudioChunk,
   enabled,
   onDebug,
+  onLevel,
 }: UseHeyGenVoiceCaptureOptions): void {
   const recorderRef = useRef<AudioRecorder | null>(null);
   const sendRef = useRef(sendAudioChunk);
   const debugRef = useRef(onDebug);
+  const onLevelRef = useRef(onLevel);
   sendRef.current = sendAudioChunk;
   debugRef.current = onDebug;
+  onLevelRef.current = onLevel;
 
   useEffect(() => {
     if (!enabled) return;
@@ -94,8 +92,10 @@ export function useHeyGenVoiceCapture({
             try {
               const channel = buffer.getChannelData(0);
               const floats = channel.length >= numFrames ? channel.subarray(0, numFrames) : channel;
-              const base64 = float32ToInt16PcmBase64(new Float32Array(floats));
-              sendRef.current(base64).catch(() => {});
+              const float32 = new Float32Array(floats);
+              onLevelRef.current?.(rmsLevel(float32));
+              const pcmBuffer = float32ToS16PcmBuffer(float32);
+              sendRef.current(pcmBuffer).catch(() => {});
             } catch (e) {
               // ignore per-chunk errors
             }
@@ -107,7 +107,7 @@ export function useHeyGenVoiceCapture({
           debug(`[voice-capture] start failed: ${result.message}`);
           return;
         }
-        debug('[voice-capture] Sending your voice to the avatar via WebSocket (PCM 24kHz)');
+        debug('[voice-capture] Sending voice chunks via WebSocket (S16 PCM @16kHz)');
       } catch (e) {
         debug(`[voice-capture] Error: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -117,6 +117,7 @@ export function useHeyGenVoiceCapture({
 
     return () => {
       isActive = false;
+      onLevelRef.current?.(0);
       try {
         recorder.clearOnAudioReady?.();
         recorder.stop?.();

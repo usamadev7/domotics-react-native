@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import protobuf from 'protobufjs';
 import { AgentGender } from '../constants/heygen';
 import { HEYGEN_CONFIG } from '../constants/heygen';
+import { PIPECAT_SCHEMA } from '../constants/pipecatSchema';
 import {
   createSessionToken,
   createStreamingSession,
@@ -57,8 +59,9 @@ export const useHeyGenStream = (
   });
 
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionRef = useRef<{ sessionId: string; sessionToken: string } | null>(null);
+  const audioRawFrameRef = useRef<protobuf.Type | null>(null);
   const audioCallbackRef = useRef(onAudioReceived);
   const videoCallbackRef = useRef(onVideoReceived);
   const debugCallbackRef = useRef(onDebug);
@@ -121,6 +124,8 @@ export const useHeyGenStream = (
         status: 'error',
         error: 'HeyGen API key not configured',
         isConnected: false,
+        livekitUrl: null,
+        livekitToken: null,
       });
       throw new Error('HeyGen API key not configured');
     }
@@ -133,6 +138,8 @@ export const useHeyGenStream = (
         status: 'error',
         error: `Avatar ID not configured for ${gender} agent`,
         isConnected: false,
+        livekitUrl: null,
+        livekitToken: null,
       });
       throw new Error(`Avatar ID not configured for ${gender} agent`);
     }
@@ -141,6 +148,10 @@ export const useHeyGenStream = (
 
     try {
       debug(`[heygen] connect() gender=${gender}`);
+      if (!audioRawFrameRef.current) {
+        const root = protobuf.Root.fromJSON(PIPECAT_SCHEMA as any);
+        audioRawFrameRef.current = root.lookupType('pipecat.Frame');
+      }
       // Step 1: Get session token
       const sessionToken = await createSessionToken(HEYGEN_CONFIG.API_KEY);
       debug('[heygen] got session token');
@@ -301,14 +312,26 @@ export const useHeyGenStream = (
       };
 
       ws.onclose = event => {
+        const reason = event.reason || '';
         debug(
-          `[heygen] websocket close (post-connect) code=${event.code} wasClean=${event.wasClean}`,
+          `[heygen] websocket close (post-connect) code=${event.code} wasClean=${event.wasClean} reason=${reason}`,
         );
         let errorMessage: string | null = null;
 
-        // Handle specific error codes
-        if (event.code === 1006) {
-          // Abnormal closure - often means 404 or connection refused
+        if (event.code === 1000) {
+          // Normal closure - don't show as error; might be us (User disconnect) or server (e.g. idle)
+          debug('[heygen] WebSocket closed normally (1000). If you did not tap Stop, the server may have closed the connection.');
+          if (reason && !reason.includes('User disconnect')) {
+            // Server closed; try reconnect once after a short delay
+            const delay = 2000;
+            reconnectTimeoutRef.current = setTimeout(() => {
+              if (wsRef.current === null) {
+                debug('[heygen] Attempting reconnect after server close…');
+                connect(gender).catch(() => {});
+              }
+            }, delay);
+          }
+        } else if (event.code === 1006) {
           if (event.reason?.includes('404') || event.reason?.includes('bad response code')) {
             errorMessage =
               'HeyGen API endpoint not found (404). Please check the STREAMING_API_URL in your configuration. The endpoint may have changed - refer to HeyGen documentation.';
@@ -328,21 +351,18 @@ export const useHeyGenStream = (
         setState(prev => ({
           ...prev,
           status: 'disconnected',
-          error: errorMessage || prev.error,
+          error: errorMessage || (event.code === 1000 ? null : prev.error),
           isConnected: false,
         }));
         wsRef.current = null;
 
-        // Don't auto-reconnect on 404 or authentication errors
         const shouldReconnect =
           event.code !== 1000 && event.code !== 1006 && event.code !== 1008 && !event.wasClean;
 
         if (shouldReconnect) {
           reconnectTimeoutRef.current = setTimeout(() => {
             if (wsRef.current === null) {
-              connect(gender).catch(() => {
-                /* Reconnect failed - state already updated */
-              });
+              connect(gender).catch(() => {});
             }
           }, 3000);
         }
@@ -356,6 +376,8 @@ export const useHeyGenStream = (
         status: 'error',
         error: error instanceof Error ? error.message : 'Failed to connect',
         isConnected: false,
+        livekitUrl: null,
+        livekitToken: null,
       });
       throw error;
     }
@@ -411,23 +433,25 @@ export const useHeyGenStream = (
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
       throw new Error('WebSocket not connected');
     }
+    if (!audioRawFrameRef.current) {
+      throw new Error('Audio frame encoder not initialized');
+    }
 
     try {
-      // Send audio data to HeyGen
-      // Convert to appropriate format based on HeyGen API requirements
-      if (typeof audioData === 'string') {
-        // Base64 string - send as JSON message
-        wsRef.current.send(
-          JSON.stringify({
-            type: 'audio',
-            data: audioData,
-            format: 'base64',
-          }),
-        );
-      } else {
-        // ArrayBuffer - send as binary
-        wsRef.current.send(audioData);
-      }
+      // Match HeyGen official SDK format: protobuf-encoded pipecat.Frame(audio=AudioRawFrame)
+      const pcmBytes =
+        typeof audioData === 'string'
+          ? new Uint8Array(base64ToArrayBuffer(audioData))
+          : new Uint8Array(audioData);
+      const frame = audioRawFrameRef.current.create({
+        audio: {
+          audio: Array.from(pcmBytes),
+          sampleRate: 16000,
+          numChannels: 1,
+        },
+      });
+      const encoded = new Uint8Array(audioRawFrameRef.current.encode(frame).finish());
+      wsRef.current.send(encoded);
     } catch (error) {
       throw error;
     }

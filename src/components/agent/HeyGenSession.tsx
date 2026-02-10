@@ -31,6 +31,8 @@ function AvatarRoomContent({
   debugLines,
   streamStatus,
   error,
+  pcmLevel = 0,
+  useWebSocketVoice = false,
 }: {
   gender: AgentGender;
   onClose: () => void;
@@ -39,6 +41,9 @@ function AvatarRoomContent({
   debugLines: string[];
   streamStatus: StreamStatus;
   error: string | null;
+  pcmLevel?: number;
+  /** When true, we send voice via WebSocket (PCM) only – don’t use LiveKit mic to avoid two consumers. */
+  useWebSocketVoice?: boolean;
 }) {
   const connectionState = useConnectionState();
   const room = useRoomContext();
@@ -51,6 +56,7 @@ function AvatarRoomContent({
   const videoTrackRef = tracks.find((t) => isTrackReference(t)) ?? null;
   const [micLevel, setMicLevel] = useState(0);
   const [micEnabled, setMicEnabled] = useState<boolean | null>(null);
+  const displayLevel = Math.max(pcmLevel, micLevel);
 
   useEffect(() => {
     debugLog(`[livekit] remoteParticipants=${remoteParticipants.length} tracks=${tracks.length}`);
@@ -102,11 +108,18 @@ function AvatarRoomContent({
 
   useEffect(() => {
     if (!room || String(connectionState).toLowerCase() !== 'connected') return;
+    const lp = room.localParticipant as any;
     const run = async () => {
       try {
+        if (useWebSocketVoice) {
+          if (typeof lp.setMicrophoneEnabled === 'function') {
+            await lp.setMicrophoneEnabled(false);
+            debugLog('[livekit] mic disabled (using WebSocket voice only)');
+          }
+          return;
+        }
         await AudioSession.startAudioSession();
         debugLog('[livekit] AudioSession started');
-        const lp = room.localParticipant as any;
         if (typeof lp.setMicrophoneEnabled === 'function') {
           debugLog('[livekit] ensuring microphone is enabled…');
           await lp.setMicrophoneEnabled(true);
@@ -119,7 +132,7 @@ function AvatarRoomContent({
       }
     };
     run();
-  }, [room, connectionState, debugLog]);
+  }, [room, connectionState, useWebSocketVoice, debugLog]);
 
   const isListening =
     streamStatus === 'listening' || streamStatus === 'connected';
@@ -174,7 +187,7 @@ function AvatarRoomContent({
             <View
               style={[
                 styles.volumeFill,
-                { width: `${Math.round(micLevel * 100)}%` },
+                { width: `${Math.round(displayLevel * 100)}%` },
               ]}
             />
           </View>
@@ -196,6 +209,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   const [showDebug, setShowDebug] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pcmLevel, setPcmLevel] = useState(0);
 
   const addDebugLine = useCallback((line: string) => {
     setDebugLines((prev) => [...prev.slice(-98), line]);
@@ -208,6 +222,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
     sendAudioChunk: heyGenStream.sendAudioChunk,
     enabled: !!heyGenStream.state.livekitToken && heyGenStream.state.isConnected,
     onDebug: addDebugLine,
+    onLevel: setPcmLevel,
   });
 
   const initializeSession = useCallback(async () => {
@@ -273,6 +288,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   if (livekitUrl && livekitToken) {
     return (
       <LiveKitRoom
+        key={livekitToken}
         serverUrl={serverUrl}
         token={livekitToken}
         connect={true}
@@ -290,6 +306,8 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
             debugLines={showDebug ? debugLines : []}
             streamStatus={streamStatus}
             error={error}
+            pcmLevel={pcmLevel}
+            useWebSocketVoice={heyGenStream.state.isConnected}
           />
           <View className="py-3 flex-row justify-center">
             <TouchableOpacity
