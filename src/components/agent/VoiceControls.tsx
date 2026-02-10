@@ -20,9 +20,9 @@ const VoiceControls: React.FC<VoiceControlsProps> = ({
   const getStatusText = () => {
     switch (state) {
       case 'listening':
-        return 'Listening...';
+        return 'You’re live — avatar is listening';
       case 'speaking':
-        return 'Speaking...';
+        return 'Avatar is speaking';
       case 'error':
         return error || 'Error occurred';
       default:

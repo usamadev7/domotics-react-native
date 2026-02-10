@@ -37,7 +37,11 @@ export interface UseHeyGenStreamReturn {
 
 /**
  * Hook for managing HeyGen Interactive Avatar Streaming API connection
- * Handles WebSocket connection, audio streaming, and response handling
+ * Handles WebSocket connection, audio streaming, and response handling.
+ *
+ * Voice input: we publish the user's mic to the LiveKit room. If the avatar
+ * still does not respond, HeyGen may require user audio to be sent via the
+ * streaming.chat WebSocket (PCM 16-bit 24kHz base64) using sendAudioChunk.
  */
 export const useHeyGenStream = (
   onAudioReceived?: (audioData: ArrayBuffer) => void,
@@ -209,6 +213,15 @@ export const useHeyGenStream = (
               livekitUrl: sessionData.url,
               livekitToken: sessionData.access_token,
             });
+            // Optimistic listening: show "listening" so user knows they can speak.
+            // HeyGen may send status:'listening' later; we treat connected as listening for UX.
+            setTimeout(() => {
+              setState(prev =>
+                prev.status === 'connected'
+                  ? { ...prev, status: 'listening' }
+                  : prev,
+              );
+            }, 800);
             resolve();
           }
         };
