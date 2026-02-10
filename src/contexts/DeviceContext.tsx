@@ -14,6 +14,7 @@ type DeviceContextType = {
   addDevice: (name: string, areaId: string, deviceTypeId: string) => Promise<void>;
   removeDevice: (id: string) => Promise<void>;
   setDevicePower: (id: string, isOn: boolean) => Promise<void>;
+  setDevicesData: (list: Device[]) => Promise<void>;
   getDevicesByAreaId: (areaId: string) => Device[];
 };
 
@@ -76,11 +77,19 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
     [devices, persistDevices]
   );
 
+  const setDevicesData = useCallback(
+    async (list: Device[]) => {
+      await persistDevices(list);
+    },
+    [persistDevices]
+  );
+
   const value: DeviceContextType = {
     devices,
     addDevice,
     removeDevice,
     setDevicePower,
+    setDevicesData,
     getDevicesByAreaId,
   };
 

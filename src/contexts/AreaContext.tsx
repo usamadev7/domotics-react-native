@@ -11,6 +11,7 @@ type AreaContextType = {
   areas: Area[];
   addArea: (name: string, gatewayId: string) => Promise<void>;
   removeArea: (id: string) => Promise<void>;
+  setAreasData: (list: Area[]) => Promise<void>;
   getAreasByGatewayId: (gatewayId: string) => Area[];
 };
 
@@ -59,10 +60,18 @@ export const AreaProvider = ({ children }: { children: ReactNode }) => {
     [areas]
   );
 
+  const setAreasData = useCallback(
+    async (list: Area[]) => {
+      await persistAreas(list);
+    },
+    [persistAreas]
+  );
+
   const value: AreaContextType = {
     areas,
     addArea,
     removeArea,
+    setAreasData,
     getAreasByGatewayId,
   };
 
