@@ -15,6 +15,8 @@ import { useHeyGenStream, StreamStatus, TranscriptEvent } from '../../hooks/useH
 import { useHeyGenVoiceCapture } from '../../hooks/useHeyGenVoiceCapture';
 import { AgentGender } from '../../constants/heygen';
 import { Device, useDevices } from '../../contexts/DeviceContext';
+import { Area, useAreas } from '../../contexts/AreaContext';
+import { Gateway, useGateways } from '../../contexts/GatewayContext';
 import VoiceControls from './VoiceControls';
 import VoiceAnimation from './VoiceAnimation';
 import DebugLogPanel from './DebugLogPanel';
@@ -54,6 +56,61 @@ const findTargetDevice = (devices: Device[], transcript: string): Device | null 
     }
   }
   return best?.device ?? null;
+};
+
+const findTargetGateway = (gateways: Gateway[], transcript: string): Gateway | null => {
+  const text = normalizeText(transcript);
+  let best: { score: number; gateway: Gateway } | null = null;
+  for (const g of gateways) {
+    const name = normalizeText(g.name);
+    if (!name) continue;
+    let score = 0;
+    if (text.includes(name)) score += 10;
+    for (const token of name.split(' ')) {
+      if (token.length < 2) continue;
+      if (text.includes(token)) score += 1;
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { score, gateway: g };
+    }
+  }
+  return best?.gateway ?? null;
+};
+
+const findTargetArea = (areas: Area[], transcript: string): Area | null => {
+  const text = normalizeText(transcript);
+  let best: { score: number; area: Area } | null = null;
+  for (const a of areas) {
+    const name = normalizeText(a.name);
+    if (!name) continue;
+    let score = 0;
+    if (text.includes(name)) score += 10;
+    for (const token of name.split(' ')) {
+      if (token.length < 2) continue;
+      if (text.includes(token)) score += 1;
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { score, area: a };
+    }
+  }
+  return best?.area ?? null;
+};
+
+const isHomeInfoQuery = (value: string): boolean => {
+  const text = normalizeText(value);
+  const cues = [
+    'gateway',
+    'area',
+    'device',
+    'which',
+    'what',
+    'how many',
+    'list',
+    'show',
+    'status',
+    'in this gateway',
+  ];
+  return cues.some((c) => text.includes(c));
 };
 
 function AvatarRoomContent({
@@ -239,12 +296,17 @@ function AvatarRoomContent({
 
 const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   const { devices, setDevicePower } = useDevices();
+  const { areas } = useAreas();
+  const { gateways, selectedGateway } = useGateways();
   const [debugLines, setDebugLines] = useState<string[]>([]);
   const [showDebug, setShowDebug] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pcmLevel, setPcmLevel] = useState(0);
   const devicesRef = useRef<Device[]>(devices);
+  const areasRef = useRef<Area[]>(areas);
+  const gatewaysRef = useRef<Gateway[]>(gateways);
+  const selectedGatewayRef = useRef<Gateway | null>(selectedGateway);
   const lastHandledRef = useRef<{ text: string; ts: number }>({ text: '', ts: 0 });
   const speakRef = useRef<(text: string) => Promise<void>>(async () => {});
 
@@ -255,12 +317,120 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   useEffect(() => {
     devicesRef.current = devices;
   }, [devices]);
+  useEffect(() => {
+    areasRef.current = areas;
+  }, [areas]);
+  useEffect(() => {
+    gatewaysRef.current = gateways;
+  }, [gateways]);
+  useEffect(() => {
+    selectedGatewayRef.current = selectedGateway;
+  }, [selectedGateway]);
 
   const handleTranscript = useCallback(
     async (event: TranscriptEvent) => {
       if (event.source !== 'user') return;
       const intent = detectPowerIntent(event.text);
-      if (intent === null) return;
+      if (intent === null) {
+        if (!isHomeInfoQuery(event.text)) return;
+
+        const allGateways = gatewaysRef.current;
+        const allAreas = areasRef.current;
+        const allDevices = devicesRef.current;
+
+        const requestedGateway = findTargetGateway(allGateways, event.text) ?? selectedGatewayRef.current;
+        const requestedArea = findTargetArea(allAreas, event.text);
+        const normalizedText = normalizeText(event.text);
+
+        // Broad hierarchy question: gateway -> areas -> devices
+        const wantsHierarchy =
+          normalizedText.includes('gateway') &&
+          normalizedText.includes('area') &&
+          normalizedText.includes('device');
+        if (wantsHierarchy) {
+          if (!requestedGateway) {
+            await speakRef.current('No gateway is selected yet. Please add or select a gateway first.');
+            return;
+          }
+          const gatewayAreas = allAreas.filter((a) => a.gatewayId === requestedGateway.id);
+          if (gatewayAreas.length === 0) {
+            await speakRef.current(`${requestedGateway.name} has no areas yet.`);
+            return;
+          }
+          const parts: string[] = [];
+          for (const area of gatewayAreas) {
+            const areaDevices = allDevices.filter((d) => d.areaId === area.id);
+            const deviceText = areaDevices.length
+              ? areaDevices.map((d) => `${d.name} (${d.isOn ? 'on' : 'off'})`).join(', ')
+              : 'no devices';
+            parts.push(`${area.name}: ${deviceText}`);
+          }
+          await speakRef.current(`In gateway ${requestedGateway.name}, ${parts.join('. ')}`);
+          return;
+        }
+
+        if (normalizedText.includes('how many gateway')) {
+          await speakRef.current(`You have ${allGateways.length} gateways.`);
+          return;
+        }
+
+        if (normalizedText.includes('list gateway') || normalizedText.includes('which gateway')) {
+          if (allGateways.length === 0) {
+            await speakRef.current('You have no gateways yet.');
+            return;
+          }
+          await speakRef.current(`Your gateways are: ${allGateways.map((g) => g.name).join(', ')}`);
+          return;
+        }
+
+        if (normalizedText.includes('area')) {
+          const gw = requestedGateway;
+          if (!gw) {
+            await speakRef.current('Please tell me which gateway you want, or select one first.');
+            return;
+          }
+          const gatewayAreas = allAreas.filter((a) => a.gatewayId === gw.id);
+          if (gatewayAreas.length === 0) {
+            await speakRef.current(`${gw.name} has no areas yet.`);
+            return;
+          }
+          await speakRef.current(`Areas in ${gw.name} are: ${gatewayAreas.map((a) => a.name).join(', ')}`);
+          return;
+        }
+
+        if (normalizedText.includes('device')) {
+          if (requestedArea) {
+            const areaDevices = allDevices.filter((d) => d.areaId === requestedArea.id);
+            if (areaDevices.length === 0) {
+              await speakRef.current(`${requestedArea.name} has no devices yet.`);
+              return;
+            }
+            await speakRef.current(
+              `Devices in ${requestedArea.name} are: ${areaDevices
+                .map((d) => `${d.name} (${d.isOn ? 'on' : 'off'})`)
+                .join(', ')}`,
+            );
+            return;
+          }
+
+          const gw = requestedGateway;
+          if (!gw) {
+            await speakRef.current('Please tell me which area or gateway you mean.');
+            return;
+          }
+          const gatewayAreas = allAreas.filter((a) => a.gatewayId === gw.id);
+          const byArea = gatewayAreas
+            .map((a) => {
+              const areaDevices = allDevices.filter((d) => d.areaId === a.id);
+              return `${a.name}: ${areaDevices.length ? areaDevices.map((d) => d.name).join(', ') : 'no devices'}`;
+            })
+            .join('. ');
+          await speakRef.current(`Devices in gateway ${gw.name}. ${byArea}`);
+          return;
+        }
+
+        return;
+      }
 
       const now = Date.now();
       const normalized = normalizeText(event.text);
