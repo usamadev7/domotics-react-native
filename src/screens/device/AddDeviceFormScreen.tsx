@@ -87,6 +87,11 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
     }
   };
 
+  const isSubmitDisabled =
+    loading ||
+    !name.trim() ||
+    (isBulb && (!deviceId.trim() || !factory.trim()));
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -137,7 +142,7 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
         {error && <Text className="text-sm text-red-600 mb-4">{error}</Text>}
         <TouchableOpacity
           onPress={handleSubmit}
-          disabled={loading}
+          disabled={isSubmitDisabled}
           className="bg-red-800 h-14 rounded-xl justify-center items-center mt-4"
           activeOpacity={0.8}
         >

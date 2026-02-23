@@ -101,6 +101,11 @@ const EditDeviceScreen: React.FC<EditDeviceScreenProps> = ({ navigation, route }
     }
   };
 
+  const isSaveDisabled =
+    saving ||
+    !name.trim() ||
+    (isBulb && (!deviceId.trim() || !factory.trim()));
+
   if (!device) {
     return (
       <View className="flex-1 bg-white items-center justify-center px-6">
@@ -176,7 +181,7 @@ const EditDeviceScreen: React.FC<EditDeviceScreenProps> = ({ navigation, route }
 
         <TouchableOpacity
           onPress={handleSave}
-          disabled={saving}
+          disabled={isSaveDisabled}
           className="bg-red-800 h-14 rounded-xl justify-center items-center mt-4"
           activeOpacity={0.8}
         >
