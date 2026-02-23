@@ -1,12 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import protobuf from 'protobufjs';
 import { AgentGender } from '../constants/heygen';
 import { HEYGEN_CONFIG } from '../constants/heygen';
+import { PIPECAT_SCHEMA } from '../constants/pipecatSchema';
 import {
   createSessionToken,
   createStreamingSession,
   startStreaming,
   stopStreaming,
   getStreamingChatWsUrl,
+  sendStreamingTask,
+  interruptStreaming,
 } from '../services/heygenApi';
 
 export type StreamStatus =
@@ -31,18 +35,32 @@ export interface UseHeyGenStreamReturn {
   connect: (gender: AgentGender) => Promise<void>;
   disconnect: () => Promise<void>;
   sendAudioChunk: (audioData: ArrayBuffer | string) => Promise<void>;
+  speakText: (text: string) => Promise<void>;
+  interruptAvatar: () => Promise<void>;
   onAudioReceived?: (audioData: ArrayBuffer) => void;
   onVideoReceived?: (videoData: ArrayBuffer) => void;
 }
 
+export type TranscriptSource = 'user' | 'avatar' | 'event';
+export type TranscriptEvent = {
+  source: TranscriptSource;
+  text: string;
+  rawType: string;
+};
+
 /**
  * Hook for managing HeyGen Interactive Avatar Streaming API connection
- * Handles WebSocket connection, audio streaming, and response handling
+ * Handles WebSocket connection, audio streaming, and response handling.
+ *
+ * Voice input: we publish the user's mic to the LiveKit room. If the avatar
+ * still does not respond, HeyGen may require user audio to be sent via the
+ * streaming.chat WebSocket (PCM 16-bit 24kHz base64) using sendAudioChunk.
  */
 export const useHeyGenStream = (
   onAudioReceived?: (audioData: ArrayBuffer) => void,
   onVideoReceived?: (videoData: ArrayBuffer) => void,
   onDebug?: (message: string) => void,
+  onTranscript?: (event: TranscriptEvent) => void,
 ): UseHeyGenStreamReturn => {
   const [state, setState] = useState<HeyGenStreamState>({
     status: 'idle',
@@ -53,18 +71,21 @@ export const useHeyGenStream = (
   });
 
   const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionRef = useRef<{ sessionId: string; sessionToken: string } | null>(null);
+  const audioRawFrameRef = useRef<protobuf.Type | null>(null);
   const audioCallbackRef = useRef(onAudioReceived);
   const videoCallbackRef = useRef(onVideoReceived);
   const debugCallbackRef = useRef(onDebug);
+  const transcriptCallbackRef = useRef(onTranscript);
 
   // Update callbacks when they change
   useEffect(() => {
     audioCallbackRef.current = onAudioReceived;
     videoCallbackRef.current = onVideoReceived;
     debugCallbackRef.current = onDebug;
-  }, [onAudioReceived, onVideoReceived, onDebug]);
+    transcriptCallbackRef.current = onTranscript;
+  }, [onAudioReceived, onVideoReceived, onDebug, onTranscript]);
 
   const debug = useCallback((message: string) => {
     debugCallbackRef.current?.(message);
@@ -117,6 +138,8 @@ export const useHeyGenStream = (
         status: 'error',
         error: 'HeyGen API key not configured',
         isConnected: false,
+        livekitUrl: null,
+        livekitToken: null,
       });
       throw new Error('HeyGen API key not configured');
     }
@@ -129,6 +152,8 @@ export const useHeyGenStream = (
         status: 'error',
         error: `Avatar ID not configured for ${gender} agent`,
         isConnected: false,
+        livekitUrl: null,
+        livekitToken: null,
       });
       throw new Error(`Avatar ID not configured for ${gender} agent`);
     }
@@ -137,6 +162,10 @@ export const useHeyGenStream = (
 
     try {
       debug(`[heygen] connect() gender=${gender}`);
+      if (!audioRawFrameRef.current) {
+        const root = protobuf.Root.fromJSON(PIPECAT_SCHEMA as any);
+        audioRawFrameRef.current = root.lookupType('pipecat.Frame');
+      }
       // Step 1: Get session token
       const sessionToken = await createSessionToken(HEYGEN_CONFIG.API_KEY);
       debug('[heygen] got session token');
@@ -166,6 +195,7 @@ export const useHeyGenStream = (
       const wsUrl = getStreamingChatWsUrl(sessionData.session_id, sessionToken, {
         openingText: 'Hello, how can I help you?',
         sttLanguage: 'en',
+        archVersion: 'v2',
       });
       debug('[heygen] connecting streaming.chat websocket…');
 
@@ -209,6 +239,15 @@ export const useHeyGenStream = (
               livekitUrl: sessionData.url,
               livekitToken: sessionData.access_token,
             });
+            // Optimistic listening: show "listening" so user knows they can speak.
+            // HeyGen may send status:'listening' later; we treat connected as listening for UX.
+            setTimeout(() => {
+              setState(prev =>
+                prev.status === 'connected'
+                  ? { ...prev, status: 'listening' }
+                  : prev,
+              );
+            }, 800);
             resolve();
           }
         };
@@ -243,12 +282,12 @@ export const useHeyGenStream = (
             }
           } else if (typeof event.data === 'string') {
             const message = JSON.parse(event.data);
-            const type = message?.type ? String(message.type) : 'unknown';
+            const type = String(message?.type ?? message?.event_type ?? 'unknown');
             const transcript = extractTranscript(message);
             if (transcript) {
               // Try to tag if this is user or avatar speech.
               const lower = type.toLowerCase();
-              const who = lower.includes('user')
+              const who: TranscriptSource = lower.includes('user')
                 ? 'user'
                 : lower.includes('avatar')
                   ? 'avatar'
@@ -259,6 +298,11 @@ export const useHeyGenStream = (
               console.log(line);
               // Also mirror to in-app debug panel
               debug(line);
+              transcriptCallbackRef.current?.({
+                source: who,
+                text: transcript,
+                rawType: type,
+              });
             } else {
               // Still log the event type so we can see activity.
               debug(`[heygen] ws type=${type} ${safeSnippet(message)}`);
@@ -288,14 +332,26 @@ export const useHeyGenStream = (
       };
 
       ws.onclose = event => {
+        const reason = event.reason || '';
         debug(
-          `[heygen] websocket close (post-connect) code=${event.code} wasClean=${event.wasClean}`,
+          `[heygen] websocket close (post-connect) code=${event.code} wasClean=${event.wasClean} reason=${reason}`,
         );
         let errorMessage: string | null = null;
 
-        // Handle specific error codes
-        if (event.code === 1006) {
-          // Abnormal closure - often means 404 or connection refused
+        if (event.code === 1000) {
+          // Normal closure - don't show as error; might be us (User disconnect) or server (e.g. idle)
+          debug('[heygen] WebSocket closed normally (1000). If you did not tap Stop, the server may have closed the connection.');
+          if (reason && !reason.includes('User disconnect')) {
+            // Server closed; try reconnect once after a short delay
+            const delay = 2000;
+            reconnectTimeoutRef.current = setTimeout(() => {
+              if (wsRef.current === null) {
+                debug('[heygen] Attempting reconnect after server close…');
+                connect(gender).catch(() => {});
+              }
+            }, delay);
+          }
+        } else if (event.code === 1006) {
           if (event.reason?.includes('404') || event.reason?.includes('bad response code')) {
             errorMessage =
               'HeyGen API endpoint not found (404). Please check the STREAMING_API_URL in your configuration. The endpoint may have changed - refer to HeyGen documentation.';
@@ -315,21 +371,18 @@ export const useHeyGenStream = (
         setState(prev => ({
           ...prev,
           status: 'disconnected',
-          error: errorMessage || prev.error,
+          error: errorMessage || (event.code === 1000 ? null : prev.error),
           isConnected: false,
         }));
         wsRef.current = null;
 
-        // Don't auto-reconnect on 404 or authentication errors
         const shouldReconnect =
           event.code !== 1000 && event.code !== 1006 && event.code !== 1008 && !event.wasClean;
 
         if (shouldReconnect) {
           reconnectTimeoutRef.current = setTimeout(() => {
             if (wsRef.current === null) {
-              connect(gender).catch(() => {
-                /* Reconnect failed - state already updated */
-              });
+              connect(gender).catch(() => {});
             }
           }, 3000);
         }
@@ -343,6 +396,8 @@ export const useHeyGenStream = (
         status: 'error',
         error: error instanceof Error ? error.message : 'Failed to connect',
         isConnected: false,
+        livekitUrl: null,
+        livekitToken: null,
       });
       throw error;
     }
@@ -398,25 +453,46 @@ export const useHeyGenStream = (
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
       throw new Error('WebSocket not connected');
     }
+    if (!audioRawFrameRef.current) {
+      throw new Error('Audio frame encoder not initialized');
+    }
 
     try {
-      // Send audio data to HeyGen
-      // Convert to appropriate format based on HeyGen API requirements
-      if (typeof audioData === 'string') {
-        // Base64 string - send as JSON message
-        wsRef.current.send(
-          JSON.stringify({
-            type: 'audio',
-            data: audioData,
-            format: 'base64',
-          }),
-        );
-      } else {
-        // ArrayBuffer - send as binary
-        wsRef.current.send(audioData);
-      }
+      // Match HeyGen official SDK format: protobuf-encoded pipecat.Frame(audio=AudioRawFrame)
+      const pcmBytes =
+        typeof audioData === 'string'
+          ? new Uint8Array(base64ToArrayBuffer(audioData))
+          : new Uint8Array(audioData);
+      const frame = audioRawFrameRef.current.create({
+        audio: {
+          audio: Array.from(pcmBytes),
+          sampleRate: 16000,
+          numChannels: 1,
+        },
+      });
+      const encoded = new Uint8Array(audioRawFrameRef.current.encode(frame).finish());
+      wsRef.current.send(encoded);
     } catch (error) {
       throw error;
+    }
+  }, []);
+
+  const speakText = useCallback(async (text: string): Promise<void> => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const session = sessionRef.current;
+    if (!session) throw new Error('Session not initialized');
+    // Use repeat for deterministic app-driven responses (avoid LLM drifting away from app data).
+    await sendStreamingTask(session.sessionToken, session.sessionId, trimmed, 'repeat');
+  }, []);
+
+  const interruptAvatar = useCallback(async (): Promise<void> => {
+    const session = sessionRef.current;
+    if (!session) return;
+    try {
+      await interruptStreaming(session.sessionToken, session.sessionId);
+    } catch {
+      // best-effort interrupt only
     }
   }, []);
 
@@ -462,5 +538,7 @@ export const useHeyGenStream = (
     connect,
     disconnect,
     sendAudioChunk,
+    speakText,
+    interruptAvatar,
   };
 };

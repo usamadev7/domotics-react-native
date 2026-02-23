@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { registerRootComponent } from 'expo';
+import { registerGlobals } from '@livekit/react-native';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
+
+// Required for LiveKit/WebRTC (HeyGen interactive avatar voice)
+registerGlobals();
 
 // Register a root that loads App after mount so "main" is always registered first
 function Root() {

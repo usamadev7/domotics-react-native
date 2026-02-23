@@ -32,7 +32,14 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
     setLoading(true);
     try {
       await addDevice(trimmedName, areaId, deviceTypeId);
-      navigation.navigate('Device', { areaId, areaName });
+      // Return to the existing Device screen instead of pushing a new one.
+      // Current stack is typically: Device -> SelectDeviceType -> AddDeviceForm
+      // so pop(2) lands back on Device and keeps back navigation clean.
+      if (navigation.canGoBack()) {
+        navigation.pop(2);
+      } else {
+        navigation.navigate('Device', { areaId, areaName });
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to add device');
     } finally {

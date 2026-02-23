@@ -14,6 +14,7 @@ type GatewayContextType = {
   addGateway: (gateway: Omit<Gateway, 'id'>) => Promise<void>;
   removeGateway: (id: string) => Promise<void>;
   setSelectedGatewayId: (id: string | null) => void;
+  setGatewaysData: (list: Gateway[], selectedId?: string | null) => Promise<void>;
   selectedGateway: Gateway | null;
 };
 
@@ -82,6 +83,21 @@ export const GatewayProvider = ({ children }: { children: ReactNode }) => {
     await storage.setItem(SELECTED_GATEWAY_KEY, id ?? '');
   }, []);
 
+  const setGatewaysData = useCallback(
+    async (list: Gateway[], selectedId?: string | null) => {
+      await persistGateways(list);
+      const resolvedSelectedId =
+        selectedId === undefined
+          ? list.length > 0
+            ? list[0].id
+            : null
+          : selectedId;
+      setSelectedGatewayIdState(resolvedSelectedId);
+      await storage.setItem(SELECTED_GATEWAY_KEY, resolvedSelectedId ?? '');
+    },
+    [persistGateways]
+  );
+
   const selectedGateway = selectedGatewayId
     ? gateways.find((g) => g.id === selectedGatewayId) ?? null
     : null;
@@ -92,6 +108,7 @@ export const GatewayProvider = ({ children }: { children: ReactNode }) => {
     addGateway,
     removeGateway,
     setSelectedGatewayId,
+    setGatewaysData,
     selectedGateway,
   };
 

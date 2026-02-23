@@ -1,36 +1,797 @@
-import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, ActivityIndicator, TouchableOpacity, StyleSheet } from 'react-native';
+import {
+  LiveKitRoom,
+  useTracks,
+  VideoTrack,
+  isTrackReference,
+  useConnectionState,
+  useRoomContext,
+  useRemoteParticipants,
+  AudioSession,
+} from '@livekit/react-native';
+import { RoomEvent, Track } from 'livekit-client';
+import { useHeyGenStream, StreamStatus, TranscriptEvent } from '../../hooks/useHeyGenStream';
+import { useHeyGenVoiceCapture } from '../../hooks/useHeyGenVoiceCapture';
 import { AgentGender } from '../../constants/heygen';
+import { Device, useDevices } from '../../contexts/DeviceContext';
+import { Area, useAreas } from '../../contexts/AreaContext';
+import { Gateway, useGateways } from '../../contexts/GatewayContext';
+import VoiceControls from './VoiceControls';
+import VoiceAnimation from './VoiceAnimation';
+import DebugLogPanel from './DebugLogPanel';
 
 interface HeyGenSessionProps {
   gender: AgentGender;
   onClose: () => void;
 }
 
-/**
- * Placeholder for HeyGen / LiveKit avatar session.
- * Native LiveKit linking is skipped for now; will be restored later.
- */
-const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
+const normalizeText = (value: string): string =>
+  value.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+
+const detectPowerIntent = (value: string): boolean | null => {
+  const text = normalizeText(value);
+  const onPhrases = ['turn on', 'switch on', 'power on', 'open', 'start', 'activate'];
+  const offPhrases = ['turn off', 'switch off', 'power off', 'close', 'stop', 'deactivate'];
+  if (onPhrases.some((p) => text.includes(p))) return true;
+  if (offPhrases.some((p) => text.includes(p))) return false;
+  return null;
+};
+
+const findTargetDevice = (devices: Device[], transcript: string): Device | null => {
+  const text = normalizeText(transcript);
+  let best: { score: number; device: Device } | null = null;
+
+  for (const d of devices) {
+    const name = normalizeText(d.name);
+    if (!name) continue;
+    let score = 0;
+    if (text.includes(name)) score += 10;
+    for (const token of name.split(' ')) {
+      if (token.length < 2) continue;
+      if (text.includes(token)) score += 1;
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { score, device: d };
+    }
+  }
+  return best?.device ?? null;
+};
+
+const findTargetGateway = (gateways: Gateway[], transcript: string): Gateway | null => {
+  const text = normalizeText(transcript);
+  let best: { score: number; gateway: Gateway } | null = null;
+  for (const g of gateways) {
+    const name = normalizeText(g.name);
+    if (!name) continue;
+    let score = 0;
+    if (text.includes(name)) score += 10;
+    for (const token of name.split(' ')) {
+      if (token.length < 2) continue;
+      if (text.includes(token)) score += 1;
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { score, gateway: g };
+    }
+  }
+  return best?.gateway ?? null;
+};
+
+const findTargetArea = (areas: Area[], transcript: string): Area | null => {
+  const text = normalizeText(transcript);
+  let best: { score: number; area: Area } | null = null;
+  for (const a of areas) {
+    const name = normalizeText(a.name);
+    if (!name) continue;
+    let score = 0;
+    if (text.includes(name)) score += 10;
+    for (const token of name.split(' ')) {
+      if (token.length < 2) continue;
+      if (text.includes(token)) score += 1;
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { score, area: a };
+    }
+  }
+  return best?.area ?? null;
+};
+
+const isHomeInfoQuery = (value: string): boolean => {
+  const text = normalizeText(value);
+  const cues = [
+    'gateway',
+    'area',
+    'device',
+    'which',
+    'what',
+    'how many',
+    'list',
+    'show',
+    'status',
+    'in this gateway',
+  ];
+  return cues.some((c) => text.includes(c));
+};
+
+function AvatarRoomContent({
+  gender,
+  onClose,
+  onRetry,
+  debugLog,
+  debugLines,
+  streamStatus,
+  error,
+  pcmLevel = 0,
+  useWebSocketVoice = false,
+  onTranscriptEvent,
+  isHoldingToTalk = false,
+  onHoldToTalkStart,
+  onHoldToTalkEnd,
+}: {
+  gender: AgentGender;
+  onClose: () => void;
+  onRetry?: () => void;
+  debugLog: (line: string) => void;
+  debugLines: string[];
+  streamStatus: StreamStatus;
+  error: string | null;
+  pcmLevel?: number;
+  /** When true, we send voice via WebSocket (PCM) only – don’t use LiveKit mic to avoid two consumers. */
+  useWebSocketVoice?: boolean;
+  onTranscriptEvent?: (event: TranscriptEvent) => void;
+  isHoldingToTalk?: boolean;
+  onHoldToTalkStart?: () => void;
+  onHoldToTalkEnd?: () => void;
+}) {
+  const connectionState = useConnectionState();
+  const room = useRoomContext();
+  const remoteParticipants = useRemoteParticipants();
+  // Subscribe to Camera and ScreenShare (HeyGen may use either for avatar video)
+  const tracks = useTracks(
+    [Track.Source.Camera, Track.Source.ScreenShare],
+    { onlySubscribed: false }
+  );
+  const videoTrackRef = tracks.find((t) => isTrackReference(t)) ?? null;
+  const [micLevel, setMicLevel] = useState(0);
+  const [micEnabled, setMicEnabled] = useState<boolean | null>(null);
+  const displayLevel = Math.max(pcmLevel, micLevel);
+
+  useEffect(() => {
+    debugLog(`[livekit] remoteParticipants=${remoteParticipants.length} tracks=${tracks.length}`);
+  }, [remoteParticipants.length, tracks.length, debugLog]);
+
+  useEffect(() => {
+    if (!room) return;
+    let mounted = true;
+    const tick = () => {
+      if (!mounted) return;
+      const level = room.localParticipant.audioLevel ?? 0;
+      setMicLevel(Math.max(0, Math.min(1, level)));
+      const enabled = (room.localParticipant as any).isMicrophoneEnabled;
+      setMicEnabled(typeof enabled === 'boolean' ? enabled : null);
+    };
+    tick();
+    const id = setInterval(tick, 120);
+    return () => {
+      mounted = false;
+      clearInterval(id);
+    };
+  }, [room]);
+
+  useEffect(() => {
+    debugLog(`[livekit] connectionState=${String(connectionState)}`);
+  }, [connectionState, debugLog]);
+
+  useEffect(() => {
+    if (!room) return;
+    const logMicState = () => {
+      const pubs = Array.from(room.localParticipant.audioTrackPublications.values());
+      const enabled = (room.localParticipant as any).isMicrophoneEnabled;
+      const hasAudio = pubs.some((p) => p.track && p.kind === 'audio');
+      debugLog(
+        `[livekit] local mic enabled=${String(enabled)} publishedAudioTracks=${pubs.length} hasAudio=${hasAudio}`,
+      );
+      if (hasAudio) {
+        debugLog('[livekit] Your mic is published to the room. If the avatar still does not respond, HeyGen may require sending your voice via their WebSocket (PCM) instead of LiveKit.');
+      }
+    };
+    room.on(RoomEvent.LocalTrackPublished, logMicState);
+    room.on(RoomEvent.LocalTrackUnpublished, logMicState);
+    logMicState();
+    return () => {
+      room.off(RoomEvent.LocalTrackPublished, logMicState);
+      room.off(RoomEvent.LocalTrackUnpublished, logMicState);
+    };
+  }, [room, debugLog]);
+
+  useEffect(() => {
+    if (!room || !onTranscriptEvent) return;
+    const onData = (payload: Uint8Array) => {
+      try {
+        const raw = new TextDecoder().decode(payload);
+        const msg = JSON.parse(raw) as any;
+        const rawType = String(msg?.type ?? msg?.event_type ?? 'unknown');
+        const text = typeof msg?.message === 'string' ? msg.message : typeof msg?.text === 'string' ? msg.text : null;
+        if (!text || !text.trim()) return;
+        const lower = rawType.toLowerCase();
+        const source: TranscriptEvent['source'] = lower.includes('user')
+          ? 'user'
+          : lower.includes('avatar')
+            ? 'avatar'
+            : 'event';
+        debugLog(`[LIVEKIT_EVT] ${source} type=${rawType} text="${text.trim()}"`);
+        onTranscriptEvent({
+          source,
+          text: text.trim(),
+          rawType,
+        });
+      } catch {
+        // ignore malformed/unknown room data messages
+      }
+    };
+    room.on(RoomEvent.DataReceived, onData);
+    return () => {
+      room.off(RoomEvent.DataReceived, onData);
+    };
+  }, [room, onTranscriptEvent, debugLog]);
+
+  useEffect(() => {
+    if (!room || String(connectionState).toLowerCase() !== 'connected') return;
+    const lp = room.localParticipant as any;
+    const run = async () => {
+      try {
+        if (useWebSocketVoice) {
+          if (typeof lp.setMicrophoneEnabled === 'function') {
+            await lp.setMicrophoneEnabled(false);
+            debugLog('[livekit] mic disabled (using WebSocket voice only)');
+          }
+          return;
+        }
+        await AudioSession.startAudioSession();
+        debugLog('[livekit] AudioSession started');
+        if (typeof lp.setMicrophoneEnabled === 'function') {
+          debugLog('[livekit] ensuring microphone is enabled…');
+          await lp.setMicrophoneEnabled(true);
+          debugLog('[livekit] microphone enable requested');
+        }
+      } catch (e) {
+        debugLog(
+          `[livekit] audio/mic setup failed: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
+    };
+    run();
+  }, [room, connectionState, useWebSocketVoice, debugLog]);
+
+  const isListening =
+    streamStatus === 'listening' || streamStatus === 'connected';
+  const statusMessage =
+    streamStatus === 'speaking'
+      ? 'Avatar is speaking…'
+      : isListening
+        ? 'Speak now — avatar can hear you'
+        : 'Connecting…';
+
   return (
-    <View className="items-center py-8 px-4">
+    <View style={styles.avatarRoot}>
+      <View style={styles.videoContainer}>
+        {videoTrackRef ? (
+          <View style={styles.videoWrapper}>
+            <VideoTrack
+              trackRef={videoTrackRef}
+              style={styles.videoTrack}
+              objectFit="contain"
+            />
+          </View>
+        ) : (
+          <View style={styles.placeholder}>
+            <VoiceAnimation size={100} color="#A61E1D" />
+            <Text className="text-white mt-3 text-sm">
+              {statusMessage}
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Interaction status + mic volume bar */}
+      <View style={styles.statusSection}>
+        <Text
+          style={[
+            styles.statusText,
+            {
+              color:
+                streamStatus === 'speaking'
+                  ? '#2E7D32'
+                  : isListening
+                    ? '#A61E1D'
+                    : '#6B6B6B',
+            },
+          ]}
+        >
+          {statusMessage}
+        </Text>
+        <View style={styles.volumeBarContainer}>
+          <Text style={styles.volumeLabel}>Your voice</Text>
+          <View style={styles.volumeTrack}>
+            <View
+              style={[
+                styles.volumeFill,
+                { width: `${Math.round(displayLevel * 100)}%` },
+              ]}
+            />
+          </View>
+        </View>
+        <View style={styles.pushToTalkSection}>
+          <Text style={styles.pushToTalkHint}>
+            {isHoldingToTalk ? 'Listening... release to mute' : 'Mic muted - hold to talk'}
+          </Text>
+          <TouchableOpacity
+            onPressIn={onHoldToTalkStart}
+            onPressOut={onHoldToTalkEnd}
+            onPress={undefined}
+            activeOpacity={0.85}
+            style={[styles.pushToTalkButton, isHoldingToTalk && styles.pushToTalkButtonActive]}
+          >
+            <Text style={styles.pushToTalkButtonText}>
+              {isHoldingToTalk ? 'Talking...' : 'Hold to Talk'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <VoiceControls
+        state={error ? 'error' : streamStatus === 'listening' ? 'listening' : streamStatus === 'speaking' ? 'speaking' : 'listening'}
+        onStop={onClose}
+        onRetry={error ? onRetry : undefined}
+        error={error}
+      />
+    </View>
+  );
+}
+
+const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
+  const { devices, setDevicePower } = useDevices();
+  const { areas } = useAreas();
+  const { gateways, selectedGateway } = useGateways();
+  const [debugLines, setDebugLines] = useState<string[]>([]);
+  const [showDebug, setShowDebug] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pcmLevel, setPcmLevel] = useState(0);
+  const [isHoldingToTalk, setIsHoldingToTalk] = useState(false);
+  const devicesRef = useRef<Device[]>(devices);
+  const areasRef = useRef<Area[]>(areas);
+  const gatewaysRef = useRef<Gateway[]>(gateways);
+  const selectedGatewayRef = useRef<Gateway | null>(selectedGateway);
+  const lastHandledRef = useRef<{ text: string; ts: number }>({ text: '', ts: 0 });
+  const speakRef = useRef<(text: string) => Promise<void>>(async () => {});
+  const interruptRef = useRef<() => Promise<void>>(async () => {});
+
+  const addDebugLine = useCallback((line: string) => {
+    setDebugLines((prev) => [...prev.slice(-98), line]);
+  }, []);
+
+  useEffect(() => {
+    devicesRef.current = devices;
+  }, [devices]);
+  useEffect(() => {
+    areasRef.current = areas;
+  }, [areas]);
+  useEffect(() => {
+    gatewaysRef.current = gateways;
+  }, [gateways]);
+  useEffect(() => {
+    selectedGatewayRef.current = selectedGateway;
+  }, [selectedGateway]);
+
+  const handleTranscript = useCallback(
+    async (event: TranscriptEvent) => {
+      if (event.source === 'avatar') return;
+      const intent = detectPowerIntent(event.text);
+      if (intent === null) {
+        if (!isHomeInfoQuery(event.text)) return;
+
+        const allGateways = gatewaysRef.current;
+        const allAreas = areasRef.current;
+        const allDevices = devicesRef.current;
+
+        const requestedGateway = findTargetGateway(allGateways, event.text) ?? selectedGatewayRef.current;
+        const requestedArea = findTargetArea(allAreas, event.text);
+        const normalizedText = normalizeText(event.text);
+        const asksHowMany = normalizedText.includes('how many');
+        const asksGateway = /\bgateways?\b/.test(normalizedText);
+        const asksArea = /\bareas?\b/.test(normalizedText);
+        const asksDevice = /\bdevices?\b/.test(normalizedText);
+
+        // Broad hierarchy question: gateway -> areas -> devices
+        const wantsHierarchy =
+          normalizedText.includes('gateway') &&
+          normalizedText.includes('area') &&
+          normalizedText.includes('device');
+        if (wantsHierarchy) {
+          if (!requestedGateway) {
+            await interruptRef.current();
+            await speakRef.current('No gateway is selected yet. Please add or select a gateway first.');
+            return;
+          }
+          const gatewayAreas = allAreas.filter((a) => a.gatewayId === requestedGateway.id);
+          if (gatewayAreas.length === 0) {
+            await interruptRef.current();
+            await speakRef.current(`${requestedGateway.name} has no areas yet.`);
+            return;
+          }
+          const parts: string[] = [];
+          for (const area of gatewayAreas) {
+            const areaDevices = allDevices.filter((d) => d.areaId === area.id);
+            const deviceText = areaDevices.length
+              ? areaDevices.map((d) => `${d.name} (${d.isOn ? 'on' : 'off'})`).join(', ')
+              : 'no devices';
+            parts.push(`${area.name}: ${deviceText}`);
+          }
+          await interruptRef.current();
+          await speakRef.current(`In gateway ${requestedGateway.name}, ${parts.join('. ')}`);
+          return;
+        }
+
+        if (asksHowMany && asksGateway) {
+          await interruptRef.current();
+          await speakRef.current(`You have ${allGateways.length} gateways.`);
+          return;
+        }
+
+        if (asksHowMany && asksArea) {
+          if (!requestedGateway) {
+            await interruptRef.current();
+            await speakRef.current(`You have ${allAreas.length} areas across all gateways.`);
+            return;
+          }
+          const gatewayAreas = allAreas.filter((a) => a.gatewayId === requestedGateway.id);
+          await interruptRef.current();
+          await speakRef.current(`${requestedGateway.name} has ${gatewayAreas.length} areas.`);
+          return;
+        }
+
+        if (asksHowMany && asksDevice) {
+          if (requestedArea) {
+            const areaDevices = allDevices.filter((d) => d.areaId === requestedArea.id);
+            await interruptRef.current();
+            await speakRef.current(`${requestedArea.name} has ${areaDevices.length} devices.`);
+            return;
+          }
+          if (requestedGateway) {
+            const gatewayAreaIds = allAreas
+              .filter((a) => a.gatewayId === requestedGateway.id)
+              .map((a) => a.id);
+            const count = allDevices.filter((d) => gatewayAreaIds.includes(d.areaId)).length;
+            await interruptRef.current();
+            await speakRef.current(`${requestedGateway.name} has ${count} devices.`);
+            return;
+          }
+          await interruptRef.current();
+          await speakRef.current(`You have ${allDevices.length} devices in total.`);
+          return;
+        }
+
+        if (normalizedText.includes('list gateway') || normalizedText.includes('which gateway')) {
+          if (allGateways.length === 0) {
+            await interruptRef.current();
+            await speakRef.current('You have no gateways yet.');
+            return;
+          }
+          await interruptRef.current();
+          await speakRef.current(`Your gateways are: ${allGateways.map((g) => g.name).join(', ')}`);
+          return;
+        }
+
+        if (normalizedText.includes('area')) {
+          const gw = requestedGateway;
+          if (!gw) {
+            await interruptRef.current();
+            await speakRef.current('Please tell me which gateway you want, or select one first.');
+            return;
+          }
+          const gatewayAreas = allAreas.filter((a) => a.gatewayId === gw.id);
+          if (gatewayAreas.length === 0) {
+            await interruptRef.current();
+            await speakRef.current(`${gw.name} has no areas yet.`);
+            return;
+          }
+          await interruptRef.current();
+          await speakRef.current(`Areas in ${gw.name} are: ${gatewayAreas.map((a) => a.name).join(', ')}`);
+          return;
+        }
+
+        if (normalizedText.includes('device')) {
+          if (requestedArea) {
+            const areaDevices = allDevices.filter((d) => d.areaId === requestedArea.id);
+            if (areaDevices.length === 0) {
+              await interruptRef.current();
+              await speakRef.current(`${requestedArea.name} has no devices yet.`);
+              return;
+            }
+            await interruptRef.current();
+            await speakRef.current(
+              `Devices in ${requestedArea.name} are: ${areaDevices
+                .map((d) => `${d.name} (${d.isOn ? 'on' : 'off'})`)
+                .join(', ')}`,
+            );
+            return;
+          }
+
+          const gw = requestedGateway;
+          if (!gw) {
+            await interruptRef.current();
+            await speakRef.current('Please tell me which area or gateway you mean.');
+            return;
+          }
+          const gatewayAreas = allAreas.filter((a) => a.gatewayId === gw.id);
+          const byArea = gatewayAreas
+            .map((a) => {
+              const areaDevices = allDevices.filter((d) => d.areaId === a.id);
+              return `${a.name}: ${areaDevices.length ? areaDevices.map((d) => d.name).join(', ') : 'no devices'}`;
+            })
+            .join('. ');
+          await interruptRef.current();
+          await speakRef.current(`Devices in gateway ${gw.name}. ${byArea}`);
+          return;
+        }
+
+        await interruptRef.current();
+        await speakRef.current(
+          'I can check gateways, areas, and devices from your app. For example: how many gateways do I have, which areas are in this gateway, or which devices are in living room.',
+        );
+        return;
+      }
+
+      const now = Date.now();
+      const normalized = normalizeText(event.text);
+      if (lastHandledRef.current.text === normalized && now - lastHandledRef.current.ts < 2500) {
+        return;
+      }
+      lastHandledRef.current = { text: normalized, ts: now };
+
+      const target = findTargetDevice(devicesRef.current, event.text);
+      if (!target) {
+        addDebugLine(`[agent-action] no target device found for: "${event.text}"`);
+        await interruptRef.current();
+        await speakRef.current('I heard your command, but I could not find that device.');
+        return;
+      }
+
+      await setDevicePower(target.id, intent);
+      addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${target.name}`);
+      await interruptRef.current();
+      await speakRef.current(`Okay, turning ${intent ? 'on' : 'off'} ${target.name}.`);
+    },
+    [setDevicePower, addDebugLine],
+  );
+
+  const heyGenStream = useHeyGenStream(undefined, undefined, addDebugLine, handleTranscript);
+  const streamStatus = heyGenStream.state.status;
+
+  useEffect(() => {
+    speakRef.current = heyGenStream.speakText;
+    interruptRef.current = heyGenStream.interruptAvatar;
+  }, [heyGenStream.speakText, heyGenStream.interruptAvatar]);
+
+  useHeyGenVoiceCapture({
+    sendAudioChunk: heyGenStream.sendAudioChunk,
+    enabled: !!heyGenStream.state.livekitToken && heyGenStream.state.isConnected,
+    muted: !isHoldingToTalk,
+    onDebug: addDebugLine,
+    onLevel: setPcmLevel,
+  });
+
+  const initializeSession = useCallback(async () => {
+    setError(null);
+    try {
+      addDebugLine('[ui] connecting…');
+      await heyGenStream.connect(gender);
+      setIsInitialized(true);
+      addDebugLine('[ui] session initialized');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to initialize';
+      setError(msg);
+      addDebugLine(`[ui] init error: ${msg}`);
+    }
+  }, [gender, heyGenStream.connect, addDebugLine]);
+
+  useEffect(() => {
+    initializeSession();
+  }, []);
+
+  const cleanup = useCallback(async () => {
+    await heyGenStream.disconnect();
+  }, [heyGenStream.disconnect]);
+
+  const handleStop = useCallback(async () => {
+    await cleanup();
+    onClose();
+  }, [cleanup, onClose]);
+
+  const handleRetry = useCallback(async () => {
+    setError(null);
+    setIsInitialized(false);
+    await cleanup();
+    setTimeout(() => initializeSession(), 500);
+  }, [cleanup, initializeSession]);
+
+  if (!isInitialized && !error) {
+    return (
+      <View className="flex-1 justify-center items-center px-6">
+        <ActivityIndicator size="large" color="#A61E1D" />
+        <Text className="text-lg text-gray-900 mt-4 font-medium">Connecting to agent...</Text>
+        <Text className="text-sm text-gray-500 mt-2">This may take a few seconds</Text>
+        <TouchableOpacity
+          onPress={() => setShowDebug((v) => !v)}
+          className="mt-6 px-3 py-1.5 rounded-full bg-gray-100"
+        >
+          <Text className="text-xs text-gray-500">{showDebug ? 'Hide logs' : 'Show logs'}</Text>
+        </TouchableOpacity>
+        {showDebug && (
+          <View className="w-full mt-4 max-h-40">
+            <DebugLogPanel title="Debug" lines={debugLines} />
+          </View>
+        )}
+      </View>
+    );
+  }
+
+  const { livekitUrl, livekitToken } = heyGenStream.state;
+
+  // LiveKit expects wss:// for serverUrl; HeyGen may return https://
+  const serverUrl = livekitUrl?.replace(/^https:\/\//, 'wss://') ?? livekitUrl ?? '';
+
+  if (livekitUrl && livekitToken) {
+    return (
+      <LiveKitRoom
+        key={livekitToken}
+        serverUrl={serverUrl}
+        token={livekitToken}
+        connect={true}
+        audio={true}
+        video={false}
+        options={{ adaptiveStream: { pixelDensity: 'screen' } }}
+        onDisconnected={handleStop}
+      >
+        <View className="flex-1 px-4">
+          <AvatarRoomContent
+            gender={gender}
+            onClose={handleStop}
+            onRetry={handleRetry}
+            debugLog={addDebugLine}
+            debugLines={showDebug ? debugLines : []}
+            streamStatus={streamStatus}
+            error={error}
+            pcmLevel={pcmLevel}
+            useWebSocketVoice={heyGenStream.state.isConnected}
+            onTranscriptEvent={handleTranscript}
+            isHoldingToTalk={isHoldingToTalk}
+            onHoldToTalkStart={() => setIsHoldingToTalk(true)}
+            onHoldToTalkEnd={() => setIsHoldingToTalk(false)}
+          />
+          <View className="py-3 flex-row justify-center">
+            <TouchableOpacity
+              onPress={() => setShowDebug((v) => !v)}
+              className="px-3 py-1.5 rounded-full bg-gray-100"
+              activeOpacity={0.8}
+            >
+              <Text className="text-xs text-gray-500">{showDebug ? 'Hide logs' : 'Show logs'}</Text>
+            </TouchableOpacity>
+          </View>
+          {showDebug && (
+            <View className="max-h-32">
+              <DebugLogPanel title="Debug" lines={debugLines} />
+            </View>
+          )}
+        </View>
+      </LiveKitRoom>
+    );
+  }
+
+  return (
+    <View className="items-center py-6">
       <View className="w-24 h-24 rounded-full bg-[#A61E1D] justify-center items-center mb-6">
         <Text className="text-4xl">{gender === 'male' ? '👨' : '👩'}</Text>
       </View>
-      <Text className="text-lg font-semibold text-gray-900 mb-2">
+      <Text className="text-lg font-semibold text-gray-900 mb-1">
         {gender === 'male' ? 'Male Agent' : 'Female Agent'}
       </Text>
-      <Text className="text-base text-gray-600 text-center mb-6">
-        HeyGen voice avatar is disabled for now. We’ll bring it back in a later update.
-      </Text>
-      <TouchableOpacity
-        onPress={onClose}
-        className="bg-[#A61E1D] px-6 py-3 rounded-lg active:opacity-80"
-      >
-        <Text className="text-white font-medium">Close</Text>
-      </TouchableOpacity>
+      {error && (
+        <Text className="text-sm text-red-600 text-center px-4 mb-4">{error}</Text>
+      )}
+      <VoiceControls
+        state={error ? 'error' : 'listening'}
+        onStop={handleStop}
+        onRetry={error ? handleRetry : undefined}
+        error={error}
+      />
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  avatarRoot: {
+    flex: 1,
+    paddingHorizontal: 16,
+  },
+  videoContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minHeight: 240,
+  },
+  videoWrapper: {
+    width: '100%',
+    height: 280,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+  },
+  videoTrack: {
+    width: '100%',
+    height: '100%',
+  },
+  placeholder: {
+    width: '100%',
+    height: 280,
+    borderRadius: 16,
+    backgroundColor: '#111827',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statusSection: {
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  statusText: {
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  volumeBarContainer: {
+    marginBottom: 4,
+  },
+  volumeLabel: {
+    fontSize: 12,
+    color: '#6B6B6B',
+    marginBottom: 6,
+  },
+  volumeTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#E5E7EB',
+    overflow: 'hidden',
+  },
+  volumeFill: {
+    height: '100%',
+    borderRadius: 3,
+    backgroundColor: '#A61E1D',
+  },
+  pushToTalkSection: {
+    marginTop: 14,
+    alignItems: 'center',
+  },
+  pushToTalkHint: {
+    fontSize: 12,
+    color: '#6B6B6B',
+    marginBottom: 8,
+  },
+  pushToTalkButton: {
+    backgroundColor: '#111827',
+    borderRadius: 999,
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+  },
+  pushToTalkButtonActive: {
+    backgroundColor: '#A61E1D',
+  },
+  pushToTalkButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+});
 
 export default HeyGenSession;
