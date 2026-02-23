@@ -62,8 +62,16 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
                 </View>
                 <View className="flex-1">
                   <Text className="text-base font-medium text-gray-900">{d.name}</Text>
-                  {typeInfo && (
-                    <Text className="text-sm text-gray-500">{typeInfo.name}</Text>
+                  {(typeInfo || d.factory || d.deviceId) && (
+                    <Text className="text-sm text-gray-500" numberOfLines={2}>
+                      {[
+                        typeInfo?.name,
+                        d.factory ? `Factory: ${d.factory}` : undefined,
+                        d.deviceId ? `ID: ${d.deviceId}` : undefined,
+                      ]
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </Text>
                   )}
                 </View>
                 <TouchableOpacity

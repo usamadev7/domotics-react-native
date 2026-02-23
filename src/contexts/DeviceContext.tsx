@@ -6,12 +6,20 @@ export type Device = {
   name: string;
   areaId: string;
   deviceTypeId: string;
+  deviceId?: string;
+  factory?: string;
   isOn?: boolean;
 };
 
 type DeviceContextType = {
   devices: Device[];
-  addDevice: (name: string, areaId: string, deviceTypeId: string) => Promise<void>;
+  addDevice: (params: {
+    name: string;
+    areaId: string;
+    deviceTypeId: string;
+    deviceId?: string;
+    factory?: string;
+  }) => Promise<void>;
   removeDevice: (id: string) => Promise<void>;
   setDevicePower: (id: string, isOn: boolean) => Promise<void>;
   setDevicesData: (list: Device[]) => Promise<void>;
@@ -34,6 +42,8 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
           const normalized = (Array.isArray(list) ? list : []).map((d) => ({
             ...d,
             deviceTypeId: d.deviceTypeId ?? 'switch',
+            deviceId: typeof d.deviceId === 'string' ? d.deviceId : undefined,
+            factory: typeof d.factory === 'string' ? d.factory : undefined,
             isOn: typeof d.isOn === 'boolean' ? d.isOn : false,
           }));
           setDevices(normalized);
@@ -48,9 +58,24 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const addDevice = useCallback(
-    async (name: string, areaId: string, deviceTypeId: string) => {
+    async (params: {
+      name: string;
+      areaId: string;
+      deviceTypeId: string;
+      deviceId?: string;
+      factory?: string;
+    }) => {
+      const { name, areaId, deviceTypeId, deviceId, factory } = params;
       const id = `device_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-      const newDevice: Device = { id, name: name.trim(), areaId, deviceTypeId, isOn: false };
+      const newDevice: Device = {
+        id,
+        name: name.trim(),
+        areaId,
+        deviceTypeId,
+        deviceId: deviceId?.trim() ? deviceId.trim() : undefined,
+        factory: factory?.trim() ? factory.trim() : undefined,
+        isOn: false,
+      };
       await persistDevices([...devices, newDevice]);
     },
     [devices, persistDevices]

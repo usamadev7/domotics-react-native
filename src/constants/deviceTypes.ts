@@ -25,7 +25,7 @@ export const DEVICE_TYPES: DeviceType[] = [
   // Lightings
   { id: 'switch', name: 'Switch', category: 'Lightings', icon: 'swap-horizontal' },
   { id: 'socket', name: 'Socket', category: 'Lightings', icon: 'flash-outline' },
-  { id: 'light', name: 'Light', category: 'Lightings', icon: 'bulb-outline' },
+  { id: 'light', name: 'Bulb', category: 'Lightings', icon: 'bulb-outline' },
   { id: 'dimmer_light', name: 'Dimmer Light', category: 'Lightings', icon: 'sunny-outline' },
   { id: 'color_led', name: 'Color LED', category: 'Lightings', icon: 'color-palette-outline' },
   { id: 'led_strips', name: 'LED Strips', category: 'Lightings', icon: 'ribbon-outline' },

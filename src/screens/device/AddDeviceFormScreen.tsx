@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Input from '../../components/ui/Input';
+import Dropdown from '../../components/ui/Dropdown';
 import { useDevices } from '../../contexts/DeviceContext';
 import { getDeviceTypeById } from '../../constants/deviceTypes';
 import { RootStackParamList } from '../../navigation/types';
@@ -17,10 +18,34 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
   const { areaId, areaName, deviceTypeId, deviceTypeName } = route.params;
   const { addDevice } = useDevices();
   const [name, setName] = useState('');
+  const [deviceId, setDeviceId] = useState('');
+  const [factory, setFactory] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const deviceType = getDeviceTypeById(deviceTypeId);
+  const isBulb = deviceTypeId === 'light';
+
+  const factoryOptions = useMemo(
+    () => [
+      'Smart-HW',
+      'Smart-HW1',
+      'Smart-HW2',
+      'Smart-HW3',
+      'Smart-HW4',
+      'Smart-HW5',
+      'Smart-A',
+      'Smart-B',
+      'Smart-D',
+      'Smart-R',
+      'Smart-DB',
+      'Smart-GLM',
+      'Smart-LB',
+      'Smart-ZHA',
+      'Smart-Lock',
+    ].map((v) => ({ label: v, value: v })),
+    []
+  );
 
   const handleSubmit = async () => {
     setError(null);
@@ -29,9 +54,24 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
       setError('Please enter a device name');
       return;
     }
+    const trimmedDeviceId = deviceId.trim();
+    if (isBulb && !trimmedDeviceId) {
+      setError('Please enter a device id');
+      return;
+    }
+    if (isBulb && !factory.trim()) {
+      setError('Please select a factory');
+      return;
+    }
     setLoading(true);
     try {
-      await addDevice(trimmedName, areaId, deviceTypeId);
+      await addDevice({
+        name: trimmedName,
+        areaId,
+        deviceTypeId,
+        deviceId: isBulb ? trimmedDeviceId : undefined,
+        factory: isBulb ? factory : undefined,
+      });
       // Return to the existing Device screen instead of pushing a new one.
       // Current stack is typically: Device -> SelectDeviceType -> AddDeviceForm
       // so pop(2) lands back on Device and keeps back navigation clean.
@@ -70,11 +110,30 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
         </View>
         <Input
           label="Device name"
-          placeholder="e.g. Living room switch"
+          placeholder={isBulb ? 'e.g. Living room bulb' : 'e.g. Living room switch'}
           value={name}
           onChangeText={setName}
           autoCapitalize="words"
         />
+        {isBulb && (
+          <>
+            <Input
+              label="Device id"
+              placeholder="e.g. 123456"
+              value={deviceId}
+              onChangeText={setDeviceId}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Dropdown
+              label="Factory"
+              options={factoryOptions}
+              value={factory}
+              onValueChange={setFactory}
+              placeholder="Select factory"
+            />
+          </>
+        )}
         {error && <Text className="text-sm text-red-600 mb-4">{error}</Text>}
         <TouchableOpacity
           onPress={handleSubmit}
