@@ -124,6 +124,9 @@ function AvatarRoomContent({
   pcmLevel = 0,
   useWebSocketVoice = false,
   onTranscriptEvent,
+  isHoldingToTalk = false,
+  onHoldToTalkStart,
+  onHoldToTalkEnd,
 }: {
   gender: AgentGender;
   onClose: () => void;
@@ -136,6 +139,9 @@ function AvatarRoomContent({
   /** When true, we send voice via WebSocket (PCM) only – don’t use LiveKit mic to avoid two consumers. */
   useWebSocketVoice?: boolean;
   onTranscriptEvent?: (event: TranscriptEvent) => void;
+  isHoldingToTalk?: boolean;
+  onHoldToTalkStart?: () => void;
+  onHoldToTalkEnd?: () => void;
 }) {
   const connectionState = useConnectionState();
   const room = useRoomContext();
@@ -315,6 +321,22 @@ function AvatarRoomContent({
             />
           </View>
         </View>
+        <View style={styles.pushToTalkSection}>
+          <Text style={styles.pushToTalkHint}>
+            {isHoldingToTalk ? 'Listening... release to mute' : 'Mic muted - hold to talk'}
+          </Text>
+          <TouchableOpacity
+            onPressIn={onHoldToTalkStart}
+            onPressOut={onHoldToTalkEnd}
+            onPress={undefined}
+            activeOpacity={0.85}
+            style={[styles.pushToTalkButton, isHoldingToTalk && styles.pushToTalkButtonActive]}
+          >
+            <Text style={styles.pushToTalkButtonText}>
+              {isHoldingToTalk ? 'Talking...' : 'Hold to Talk'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <VoiceControls
@@ -336,6 +358,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pcmLevel, setPcmLevel] = useState(0);
+  const [isHoldingToTalk, setIsHoldingToTalk] = useState(false);
   const devicesRef = useRef<Device[]>(devices);
   const areasRef = useRef<Area[]>(areas);
   const gatewaysRef = useRef<Gateway[]>(gateways);
@@ -554,6 +577,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   useHeyGenVoiceCapture({
     sendAudioChunk: heyGenStream.sendAudioChunk,
     enabled: !!heyGenStream.state.livekitToken && heyGenStream.state.isConnected,
+    muted: !isHoldingToTalk,
     onDebug: addDebugLine,
     onLevel: setPcmLevel,
   });
@@ -642,6 +666,9 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
             pcmLevel={pcmLevel}
             useWebSocketVoice={heyGenStream.state.isConnected}
             onTranscriptEvent={handleTranscript}
+            isHoldingToTalk={isHoldingToTalk}
+            onHoldToTalkStart={() => setIsHoldingToTalk(true)}
+            onHoldToTalkEnd={() => setIsHoldingToTalk(false)}
           />
           <View className="py-3 flex-row justify-center">
             <TouchableOpacity
@@ -741,6 +768,29 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 3,
     backgroundColor: '#A61E1D',
+  },
+  pushToTalkSection: {
+    marginTop: 14,
+    alignItems: 'center',
+  },
+  pushToTalkHint: {
+    fontSize: 12,
+    color: '#6B6B6B',
+    marginBottom: 8,
+  },
+  pushToTalkButton: {
+    backgroundColor: '#111827',
+    borderRadius: 999,
+    paddingHorizontal: 22,
+    paddingVertical: 10,
+  },
+  pushToTalkButtonActive: {
+    backgroundColor: '#A61E1D',
+  },
+  pushToTalkButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
 });
 

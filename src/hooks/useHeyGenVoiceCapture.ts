@@ -21,6 +21,7 @@ function float32ToS16PcmBuffer(float32Array: Float32Array): ArrayBuffer {
 export interface UseHeyGenVoiceCaptureOptions {
   sendAudioChunk: (data: ArrayBuffer | string) => Promise<void>;
   enabled: boolean;
+  muted?: boolean;
   onDebug?: (message: string) => void;
   /** Callback with 0–1 level so the UI can show a volume bar when using WebSocket voice (LiveKit mic may be unused). */
   onLevel?: (level: number) => void;
@@ -36,6 +37,7 @@ function rmsLevel(float32: Float32Array): number {
 export function useHeyGenVoiceCapture({
   sendAudioChunk,
   enabled,
+  muted = false,
   onDebug,
   onLevel,
 }: UseHeyGenVoiceCaptureOptions): void {
@@ -43,9 +45,11 @@ export function useHeyGenVoiceCapture({
   const sendRef = useRef(sendAudioChunk);
   const debugRef = useRef(onDebug);
   const onLevelRef = useRef(onLevel);
+  const mutedRef = useRef(muted);
   sendRef.current = sendAudioChunk;
   debugRef.current = onDebug;
   onLevelRef.current = onLevel;
+  mutedRef.current = muted;
 
   useEffect(() => {
     if (!enabled) return;
@@ -90,6 +94,10 @@ export function useHeyGenVoiceCapture({
           ({ buffer, numFrames }) => {
             if (!isActive || numFrames === 0) return;
             try {
+              if (mutedRef.current) {
+                onLevelRef.current?.(0);
+                return;
+              }
               const channel = buffer.getChannelData(0);
               const floats = channel.length >= numFrames ? channel.subarray(0, numFrames) : channel;
               const float32 = new Float32Array(floats);
