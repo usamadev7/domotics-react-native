@@ -50,6 +50,13 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
             return (
               <TouchableOpacity
                 key={d.id}
+                onPress={() =>
+                  navigation.navigate('EditDevice', {
+                    areaId,
+                    areaName,
+                    deviceRecordId: d.id,
+                  })
+                }
                 activeOpacity={0.8}
                 className="flex-row items-center py-4 border-b border-gray-100"
               >
@@ -75,7 +82,10 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
                   )}
                 </View>
                 <TouchableOpacity
-                  onPress={() => setDevicePower(d.id, !d.isOn)}
+                  onPress={(e) => {
+                    e.stopPropagation?.();
+                    setDevicePower(d.id, !d.isOn);
+                  }}
                   className={`px-3 py-1.5 rounded-full mr-2 ${d.isOn ? 'bg-green-100' : 'bg-gray-200'}`}
                   activeOpacity={0.8}
                 >

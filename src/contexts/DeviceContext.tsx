@@ -20,6 +20,14 @@ type DeviceContextType = {
     deviceId?: string;
     factory?: string;
   }) => Promise<void>;
+  updateDevice: (
+    id: string,
+    updates: {
+      name?: string;
+      deviceId?: string;
+      factory?: string;
+    }
+  ) => Promise<void>;
   removeDevice: (id: string) => Promise<void>;
   setDevicePower: (id: string, isOn: boolean) => Promise<void>;
   setDevicesData: (list: Device[]) => Promise<void>;
@@ -81,6 +89,38 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
     [devices, persistDevices]
   );
 
+  const updateDevice = useCallback(
+    async (
+      id: string,
+      updates: {
+        name?: string;
+        deviceId?: string;
+        factory?: string;
+      }
+    ) => {
+      await persistDevices(
+        devices.map((d) => {
+          if (d.id !== id) return d;
+          const nextName =
+            typeof updates.name === 'string' ? updates.name.trim() : d.name;
+          return {
+            ...d,
+            name: nextName || d.name,
+            deviceId:
+              typeof updates.deviceId === 'string'
+                ? updates.deviceId.trim() || undefined
+                : d.deviceId,
+            factory:
+              typeof updates.factory === 'string'
+                ? updates.factory.trim() || undefined
+                : d.factory,
+          };
+        })
+      );
+    },
+    [devices, persistDevices]
+  );
+
   const removeDevice = useCallback(
     async (id: string) => {
       await persistDevices(devices.filter((d) => d.id !== id));
@@ -112,6 +152,7 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
   const value: DeviceContextType = {
     devices,
     addDevice,
+    updateDevice,
     removeDevice,
     setDevicePower,
     setDevicesData,
