@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from 'react';
 import { storage } from '../utils/storage';
 
 export type Device = {
@@ -40,6 +40,7 @@ const DeviceContext = createContext<DeviceContextType | undefined>(undefined);
 
 export const DeviceProvider = ({ children }: { children: ReactNode }) => {
   const [devices, setDevices] = useState<Device[]>([]);
+  const persistQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     (async () => {
@@ -62,8 +63,26 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
 
   const persistDevices = useCallback(async (list: Device[]) => {
     setDevices(list);
-    await storage.setItem(DEVICES_STORAGE_KEY, JSON.stringify(list));
+    persistQueueRef.current = persistQueueRef.current.then(() =>
+      storage.setItem(DEVICES_STORAGE_KEY, JSON.stringify(list))
+    );
+    await persistQueueRef.current;
   }, []);
+
+  const updateDevices = useCallback(
+    async (updater: (prev: Device[]) => Device[]) => {
+      let next: Device[] = [];
+      setDevices((prev) => {
+        next = updater(prev);
+        return next;
+      });
+      persistQueueRef.current = persistQueueRef.current.then(() =>
+        storage.setItem(DEVICES_STORAGE_KEY, JSON.stringify(next))
+      );
+      await persistQueueRef.current;
+    },
+    []
+  );
 
   const addDevice = useCallback(
     async (params: {
@@ -84,9 +103,9 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
         factory: factory?.trim() ? factory.trim() : undefined,
         isOn: false,
       };
-      await persistDevices([...devices, newDevice]);
+      await updateDevices((prev) => [...prev, newDevice]);
     },
-    [devices, persistDevices]
+    [updateDevices]
   );
 
   const updateDevice = useCallback(
@@ -98,8 +117,8 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
         factory?: string;
       }
     ) => {
-      await persistDevices(
-        devices.map((d) => {
+      await updateDevices((prev) =>
+        prev.map((d) => {
           if (d.id !== id) return d;
           const nextName =
             typeof updates.name === 'string' ? updates.name.trim() : d.name;
@@ -118,14 +137,14 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
         })
       );
     },
-    [devices, persistDevices]
+    [updateDevices]
   );
 
   const removeDevice = useCallback(
     async (id: string) => {
-      await persistDevices(devices.filter((d) => d.id !== id));
+      await updateDevices((prev) => prev.filter((d) => d.id !== id));
     },
-    [devices, persistDevices]
+    [updateDevices]
   );
 
   const getDevicesByAreaId = useCallback(
@@ -135,11 +154,9 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
 
   const setDevicePower = useCallback(
     async (id: string, isOn: boolean) => {
-      await persistDevices(
-        devices.map((d) => (d.id === id ? { ...d, isOn } : d))
-      );
+      await updateDevices((prev) => prev.map((d) => (d.id === id ? { ...d, isOn } : d)));
     },
-    [devices, persistDevices]
+    [updateDevices]
   );
 
   const setDevicesData = useCallback(
