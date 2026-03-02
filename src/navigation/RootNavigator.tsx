@@ -13,6 +13,7 @@ import {
 import { AddGatewayScreen } from '../screens/gateway';
 import { AddAreaScreen } from '../screens/area';
 import { DeviceScreen, SelectDeviceTypeScreen, AddDeviceFormScreen, EditDeviceScreen } from '../screens/device';
+import { SceneEditorScreen } from '../screens/mode';
 import TabNavigator from './TabNavigator';
 import { RootStackParamList } from './types';
 import { colors } from '../theme';
@@ -230,6 +231,14 @@ const RootNavigator = () => {
             title: route.params.deviceTypeName,
             headerBackTitle: 'Back',
           })}
+        />
+        <Stack.Screen
+          name="SceneEditor"
+          component={SceneEditorScreen}
+          options={{
+            title: 'Scene',
+            headerBackTitle: 'Back',
+          }}
         />
         <Stack.Screen
           name="MainTabs"

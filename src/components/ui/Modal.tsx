@@ -57,7 +57,6 @@ const Modal: React.FC<ModalProps> = ({
       <Pressable
         className="flex-1 bg-black/50 justify-center items-center px-4"
         onPress={onClose}
-        activeOpacity={1}
       >
         <Pressable
           className="bg-white rounded-3xl w-full max-w-md shadow-2xl"

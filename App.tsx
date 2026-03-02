@@ -13,6 +13,8 @@ import { AuthProvider } from './src/contexts/AuthContext';
 import { GatewayProvider } from './src/contexts/GatewayContext';
 import { AreaProvider } from './src/contexts/AreaContext';
 import { DeviceProvider } from './src/contexts/DeviceContext';
+import { SceneProvider } from './src/contexts/SceneContext';
+import SceneScheduler from './src/components/scene/SceneScheduler';
 
 const App = () => {
   const [fontsLoaded] = useFonts({
@@ -34,8 +36,11 @@ const App = () => {
       <GatewayProvider>
         <AreaProvider>
           <DeviceProvider>
-            <RootNavigator />
-            <StatusBar style="dark" />
+            <SceneProvider>
+              <RootNavigator />
+              <SceneScheduler />
+              <StatusBar style="dark" />
+            </SceneProvider>
           </DeviceProvider>
         </AreaProvider>
       </GatewayProvider>

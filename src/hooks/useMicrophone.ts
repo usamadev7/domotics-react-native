@@ -15,7 +15,7 @@ export interface UseMicrophoneReturn {
   stopRecording: () => Promise<void>;
   requestPermission: () => Promise<boolean>;
   getRecordingUri: () => string | null;
-  onRecordingStatusUpdate?: (status: Audio.RecordingStatus) => void;
+  setOnRecordingStatusUpdate: (callback: (status: Audio.RecordingStatus) => void) => void;
 }
 
 /**
@@ -32,7 +32,7 @@ export const useMicrophone = (): UseMicrophoneReturn => {
 
   const recordingRef = useRef<Audio.Recording | null>(null);
   const audioUriRef = useRef<string | null>(null);
-  const onStatusUpdateRef = useRef<((status: Audio.RecordingStatus) => void) | undefined>();
+  const onStatusUpdateRef = useRef<((status: Audio.RecordingStatus) => void) | undefined>(undefined);
 
   // Initialize audio mode
   useEffect(() => {
@@ -199,6 +199,6 @@ export const useMicrophone = (): UseMicrophoneReturn => {
     stopRecording,
     requestPermission,
     getRecordingUri,
-    onRecordingStatusUpdate: setOnRecordingStatusUpdate,
+    setOnRecordingStatusUpdate,
   };
 };

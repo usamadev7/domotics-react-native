@@ -23,6 +23,7 @@ export type RootStackParamList = {
     deviceTypeId: string;
     deviceTypeName: string;
   };
+  SceneEditor: { sceneId?: string } | undefined;
   MainTabs: undefined;
 };
 

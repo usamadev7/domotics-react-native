@@ -2,7 +2,7 @@
 // Once expo-secure-store is installed, it will automatically use persistent storage
 
 let inMemoryStorage: Record<string, string> = {};
-let SecureStore: typeof import('expo-secure-store') | null = null;
+let SecureStore: any = null;
 
 // Try to load expo-secure-store, fallback to null if not available
 try {

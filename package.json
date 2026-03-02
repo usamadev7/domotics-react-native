@@ -25,6 +25,7 @@
     "expo": "~54.0.31",
     "expo-av": "^16.0.8",
     "expo-camera": "^17.0.10",
+    "expo-dev-client": "~6.0.20",
     "expo-font": "~14.0.10",
     "expo-status-bar": "~3.0.9",
     "livekit-client": "^2.17.1",
