@@ -1,0 +1,181 @@
+MYDOMOTICS — MOBILE APP API INTEGRATION REQUIREMENTS
+===================================================
+Project: domotics-react-app (Expo React Native)
+Date: 2026-03-03
+
+
+TABLE OF CONTENTS
+-----------------
+1. Scope / Purpose
+2. Current app flow (already built)
+3. APIs already integrated in the codebase
+4. APIs listed in the provided API document (api-doc.docx)
+5. Missing APIs/specs required to proceed
+6. Required inputs from client/backend team (URLs, auth, test access)
+7. How the mobile app will use each API (mapping to screens/flow)
+8. Recommended integration order
+
+
+1) SCOPE / PURPOSE
+------------------
+This document lists what the mobile client needs from the backend and gateway side
+to start connecting APIs, based on:
+- the implemented app flow in the current repo
+- the endpoints shown in the provided API reference document (api-doc.docx)
+
+
+2) CURRENT APP FLOW (ALREADY BUILT)
+-----------------------------------
+AUTH
+- Screens exist: Login, Signup, Forgot Password, Success
+- Current implementation uses a development bypass / dummy token (not real API auth yet)
+
+GATEWAY / AREA / DEVICE
+- Gateway: add/select gateway (stored locally)
+- Areas: create/list (stored locally) per selected gateway
+- Devices: create/list/edit per area, plus ON/OFF power toggle (stored locally)
+
+SCENES (MODES)
+- Create/Edit scene:
+  - scene name
+  - add devices grouped by area
+  - per-device ON/OFF action
+  - optional weekly schedule (days + HH:MM time)
+- Scenes list (Mode tab):
+  - shows scenes per selected gateway
+  - Run button executes immediately
+  - Edit button opens scene editor
+
+
+3) APIS ALREADY INTEGRATED IN THE CODEBASE (WORKING TODAY)
+----------------------------------------------------------
+HEYGEN STREAMING API (already integrated)
+- Purpose: interactive avatar streaming session and voice interaction
+- Code: src/services/heygenApi.ts
+- Client configuration required:
+  - EXPO_PUBLIC_HEYGEN_API_KEY
+  - EXPO_PUBLIC_HEYGEN_*_AVATAR_ID
+  (See env.template)
+
+
+4) APIS LISTED IN api-doc.docx (ENDPOINT INVENTORY)
+---------------------------------------------------
+IMPORTANT: api-doc.docx DOES NOT specify base URLs/hosts (cloud host, gateway host, etc).
+
+4.1 AI MICROSERVICES
+  METHOD  PATH
+  ------  ----------------
+  POST    /ai/transcribe   -> audio_url -> transcript text
+  POST    /ai/intent       -> transcript text -> intent + normalized parameters
+  POST    /ai/compose      -> intent result -> validated scene_json + scene_id
+
+4.2 DEVICE CAPABILITY REGISTRY
+  METHOD  PATH
+  ------  ----------------------
+  GET     /devices/capabilities -> device -> supported capabilities list
+  POST    /devices/validate     -> validate action compatibility with device
+
+4.3 CORE API (CLOUD)
+  METHOD  PATH
+  ------  -----------
+  POST    /scenes     -> create/update scene with versioning + conflicts
+  GET     /conflicts  -> list conflicts between cloud and gateway versions
+
+4.4 GATEWAY API (LOCAL)
+  METHOD  PATH
+  ------  ------------
+  POST    /gateway/sync -> bidirectional scene sync cloud <-> gateway
+  POST    /activate     -> execute a scene on the gateway (Run)
+  POST    /cache/ack    -> acknowledge cache invalidation
+
+4.5 SECURITY NOTES IN THE DOC (NOT ENDPOINTS)
+- JWT with refresh + rotation every 24h (auth endpoints not provided)
+- HTTPS + mTLS required for gateway↔cloud communications
+- Rate limit: 100 req/min per user
+
+
+5) MISSING APIS/SPECS REQUIRED TO PROCEED
+-----------------------------------------
+5.1 AUTH APIS (REQUIRED FIRST; NOT LISTED IN api-doc.docx)
+We need at minimum:
+- POST /auth/login (or equivalent): returns access JWT + refresh token
+- POST /auth/refresh: returns new access JWT
+Optional (if needed by product):
+- POST /auth/signup
+- POST /auth/forgot-password
+- GET  /me (current user profile)
+
+5.2 GATEWAY “MANAGEMENT” APIS (IF GATEWAY TAB SHOULD BE SERVER-DRIVEN)
+api-doc.docx includes gateway scene sync/activate, but NOT gateway CRUD/list.
+If gateways are server-managed, we need:
+- GET /gateways
+- POST /gateways
+- DELETE /gateways/:id
+If gateways remain local-only, we still need:
+- how the mobile app determines the gateway base URL per gateway
+
+5.3 AREA + DEVICE APIS (IF BACKEND OWNS THESE)
+Currently areas/devices are local-only in the app.
+If backend owns them, we need:
+- Areas: GET/POST/DELETE endpoints scoped to user + gateway
+- Devices: GET/POST/PATCH/DELETE endpoints scoped to user + area/gateway
+- Device control: endpoint(s) for power toggle OR gateway control mechanism
+
+
+6) REQUIRED INPUTS FROM CLIENT/BACKEND TEAM (WHAT WE NEED TO START)
+-------------------------------------------------------------------
+6.1 BASE URLS / HOSTS
+- Cloud API base URL (for auth + /scenes + /conflicts, unless separated)
+- AI service base URL (if separate from cloud)
+- Device registry base URL (if separate)
+- Gateway base URL for at least one reachable gateway (host/IP + port)
+
+6.2 AUTH DETAILS
+- Auth endpoint list + request/response examples
+- Required headers: confirm Authorization scheme (Bearer JWT) or alternative
+- Token TTLs: access token lifetime, refresh token lifetime, refresh rotation rules
+
+6.3 SECURITY / CERTIFICATE REQUIREMENTS (MOBILE↔GATEWAY + MOBILE↔CLOUD)
+- Confirm whether mobile must use:
+  - plain HTTP on LAN, OR HTTPS, OR HTTPS with mTLS, OR certificate pinning
+- If mTLS is only gateway↔cloud (not mobile), confirm explicitly
+
+6.4 TEST ACCESS
+- One test user (username/password) OR a test access+refresh token pair
+- One reachable gateway environment (IP/host + port)
+
+6.5 OPERATIONAL REQUIREMENTS
+- Rate limiting details (if different than 100 req/min)
+- Required request IDs / audit headers / idempotency keys (if any)
+- Standard error shape (JSON schema), not just status codes
+
+
+7) HOW THE MOBILE APP WILL USE THESE APIS (MAPPING)
+---------------------------------------------------
+AUTH
+- Replace current dummy AuthContext with real login + refresh token flow
+- Persist tokens securely; attach access token to all cloud/AI requests
+
+SCENES (MODES)
+- Save scene to cloud: POST /scenes
+- Run scene on gateway: POST /activate
+- Sync scenes: POST /gateway/sync
+- Handle conflicts: GET /conflicts
+- Validate device actions before save:
+  - GET /devices/capabilities
+  - POST /devices/validate
+
+AI (LATER PHASE)
+- Voice → /ai/transcribe → /ai/intent → /ai/compose → POST /scenes → /gateway/sync → /activate
+
+
+8) RECOMMENDED INTEGRATION ORDER
+--------------------------------
+1) Auth endpoints (login + refresh) + token storage
+2) Cloud base URL + API client wrapper (headers, errors, retries)
+3) Gateway base URL + /activate (Run scenes on real gateway)
+4) POST /scenes + /gateway/sync (persist + sync scenes)
+5) Capabilities + validate (drive UI + enforce compatibility)
+6) Conflicts endpoint + conflict UX
+7) AI pipeline endpoints (/ai/*)
+

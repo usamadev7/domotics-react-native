@@ -1,0 +1,137 @@
+MYDOMOTICS – CLIENT REQUIREMENTS (Mobile App API Integration)
+Project: domotics-react-app (Expo React Native)
+Date: 2026-03-03
+
+1) PURPOSE
+This document lists what the mobile client needs from the backend/gateway side to begin API integration,
+based on the app flow already implemented in the app and the API snippets present in api-doc.docx.
+
+
+2) CURRENT APP FLOW (ALREADY BUILT)
+- Authentication screens: Login / Signup / Forgot Password / Success (currently using a dummy token in dev)
+- Gateway: add/select gateway (stored locally)
+- Areas: create/list (stored locally, linked to a gateway)
+- Devices: create/list/edit per area; power toggle stored locally (isOn)
+- Scenes (Modes): create/edit scene name; pick devices grouped by area; set per-device ON/OFF; optional weekly schedule; run now
+
+
+3) APIS ALREADY IN THE CODEBASE (WORKING)
+HeyGen Streaming API (already integrated):
+- Purpose: interactive avatar streaming session and voice interaction.
+- Uses: src/services/heygenApi.ts
+- Client config required: EXPO_PUBLIC_HEYGEN_API_KEY + avatar IDs (see env.template)
+
+
+4) APIS PRESENT IN THE PROVIDED DOC (api-doc.docx)
+NOTE: The doc lists endpoints but DOES NOT provide base URLs/hosts.
+
+4.1 AI Microservices
+- POST /ai/transcribe
+  Purpose: convert HeyGen audio stream URL -> text transcript.
+- POST /ai/intent
+  Purpose: analyze text -> intent + structured parameters (e.g., create_scene).
+- POST /ai/compose
+  Purpose: build validated “scene_json” from intent result + device capability validation.
+
+4.2 Device Capability Registry
+- GET /devices/capabilities
+  Purpose: list per-device supported capabilities (on_off, brightness, volume, etc).
+- POST /devices/validate
+  Purpose: validate whether an action is compatible with a device.
+
+4.3 Core API (Cloud)
+- POST /scenes
+  Purpose: create/update scenes with versioning + conflict handling.
+- GET /conflicts
+  Purpose: list conflicts between cloud and gateway scene versions.
+
+4.4 Gateway API (Local)
+- POST /gateway/sync
+  Purpose: bidirectional scene sync (cloud <-> gateway).
+- POST /activate
+  Purpose: execute a scene on the gateway (Run button).
+- POST /cache/ack
+  Purpose: acknowledge local cache invalidation.
+
+Security notes in doc:
+- JWT with refresh + rotation every 24h.
+- HTTPS + mTLS required for gateway↔cloud communications.
+- Rate limit: 100 req/min per user.
+
+
+5) WHAT IS MISSING (REQUIRED TO PROCEED WITH “REAL” INTEGRATION)
+5.1 Auth APIs (not listed in the doc, but required)
+We need the actual auth endpoint list/spec, at minimum:
+- POST /auth/login (or equivalent): returns access JWT + refresh token
+- POST /auth/refresh: returns new access JWT
+Optional (if used by product):
+- POST /auth/signup
+- POST /auth/forgot-password
+- GET /me (current user)
+
+5.2 Gateway “management” APIs (not listed in the doc)
+If gateways should be loaded/managed from backend, we need endpoints such as:
+- GET /gateways
+- POST /gateways
+- DELETE /gateways/:id
+If gateways remain local-only in app, we still need:
+- the gateway base URL format (how the app discovers/constructs it per gateway)
+
+5.3 Area + Device APIs (not listed in the doc)
+Right now Areas/Devices are local-only. If backend owns them, we need:
+- Areas: GET/POST/DELETE (scoped to gateway or user)
+- Devices: GET/POST/PATCH/DELETE
+- Device control: an endpoint to set device power state (or done via gateway /activate only)
+
+
+6) WHAT WE NEED FROM CLIENT (TO START CONNECTING APIS)
+Please provide the following:
+
+6.1 Base URLs / Hosts
+- Cloud API base URL (e.g., https://api.example.com)
+- AI service base URL (if separate from cloud)
+- Device registry base URL (if separate)
+- Gateway base URL for at least one real gateway (e.g., http://192.168.1.50:8080)
+
+6.2 Authentication & Headers
+- Exact auth endpoints and sample payloads
+- How to send auth: “Authorization: Bearer <token>” (confirm) or other headers
+- Token format: access token TTL, refresh TTL, refresh rotation rules
+
+6.3 Security / Certificates
+- If mobile must call gateway endpoints via HTTPS with cert pinning/mTLS: provide approach + certs
+- If mTLS is ONLY gateway↔cloud (not mobile↔gateway), confirm mobile can use plain HTTPS or HTTP locally
+
+6.4 Test Access
+- Test user credentials OR a test JWT + refresh token
+- One reachable gateway (IP/host + port) in the same network for local tests
+
+6.5 Error/Rate Limits (if stricter than doc)
+- Any special error codes, retry rules, idempotency keys, request IDs, etc.
+
+
+7) HOW THE MOBILE APP WILL USE THESE APIS (MAPPING TO APP FLOW)
+Auth
+- Replace current dummy AuthContext logic with real login/refresh.
+- Attach access JWT to all cloud/AI requests.
+
+Scenes (Modes)
+- Save/update scenes to cloud: POST /scenes
+- Run a scene on gateway: POST /activate
+- Sync scenes cloud↔gateway: POST /gateway/sync
+- Show/handle conflicts: GET /conflicts
+- Validate actions: GET /devices/capabilities + POST /devices/validate
+
+AI (later phase)
+- Voice -> transcribe -> intent -> compose -> save scene -> sync -> optionally activate.
+
+
+8) RECOMMENDED INTEGRATION ORDER
+1) Auth endpoints (login + refresh) + client-side token storage
+2) Cloud base URL + request wrapper (headers, error handling)
+3) Gateway base URL + activate endpoint (Run scene on real gateway)
+4) Scenes cloud save (POST /scenes) + basic sync (POST /gateway/sync)
+5) Capabilities + validate (drive UI compatibility)
+6) Conflicts (GET /conflicts) + resolution UX
+7) AI pipeline endpoints (/ai/*) for voice-driven scene creation
+

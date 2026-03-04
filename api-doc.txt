@@ -1,0 +1,107 @@
+Mydomotics® AI – Advanced API Reference (IT/EN)
+Version: 1.0 • Date: 17/10/2025 • Author: Gianni Izzo / Technical Revision
+1) AI Microservices
+POST /ai/transcribe
+Funzione (IT): Trascrive lo stream vocale proveniente dall’avatar HeyGen, con gestione timeout e retry.
+Function (EN): Transcribes HeyGen voice stream with timeout and retry handling.
+Request JSON:
+{   "audio_url": "https://heygen-streams.com/session_abc123.wav",   "user_id": "gianni",   "language": "it-IT",   "timeout": 30 }
+Response JSON:
+{   "text": "Crea una scena risveglio con luci soffuse e musica alle 7",   "confidence": 0.94,   "language": "it-IT",   "timestamp": "2025-10-17T20:15:23Z",   "status": "completed" }
+POST /ai/intent
+Funzione (IT): Analizza il testo, rileva intenti e normalizza sinonimi e preferenze.
+Function (EN): Parses text, detects intents, normalizes synonyms and implicit preferences.
+Request JSON:
+{   "text": "Crea una scena risveglio con luci rilassanti e musica dolce alle 7",   "user_id": "gianni",   "language": "it-IT" }
+Response JSON:
+{   "intent": "create_scene",   "parameters": {     "scene_name": "Risveglio",     "time": "07:00",     "preferences": { "genre": "relax", "volume": 30 },     "actions": [       {"device": "light.bedroom", "action": "turn_on", "brightness": 40},       {"device": "speaker.livingroom", "action": "play", "playlist": "Soft Morning"}     ]   },   "confidence": 0.91 }
+POST /ai/compose
+Funzione (IT): Costruisce il JSON scena e valida la compatibilità con i dispositivi (Device Capability Registry).
+Function (EN): Builds the scene JSON and validates device compatibility (Capability Registry).
+Request JSON:
+{   "user_id": "gianni",   "intent_result": {     "intent": "create_scene",     "parameters": { "...": "..." }   } }
+Response JSON:
+{   "scene_id": "scene_17500",   "scene_json": {     "scene_name": "Risveglio",     "triggers": { "time": "07:00" },     "actions": [ { "device_id": "light.bedroom", "action": "turn_on" } ]   },   "validation": {     "status": "ok",     "checked_capabilities": ["on_off", "brightness"]   } }
+2) Device Capability Registry
+GET /devices/capabilities
+Funzione (IT): Restituisce le capability supportate da ciascun dispositivo.
+Function (EN): Returns the supported capabilities for each device.
+Response JSON:
+{   "devices": {     "light.bedroom": ["on_off", "brightness"],     "speaker.livingroom": ["play", "pause", "volume"]   } }
+POST /devices/validate
+Funzione (IT): Verifica la compatibilità tra azioni e dispositivi prima del salvataggio scena.
+Function (EN): Checks compatibility between actions and devices before scene save.
+Request JSON:
+{   "device_id": "light.bedroom",   "action": "set_color_temp" }
+Response JSON:
+{ "compatible": false, "reason": "Device does not support color_temp" }
+3) Core API (Cloud)
+POST /scenes
+Funzione (IT): Crea o aggiorna una scena con gestione versioni e conflitti.
+Function (EN): Creates or updates a scene with versioning and conflict handling.
+Request JSON:
+{   "user_id": "gianni",   "scene_json": { "...": "..." },   "last_modified_by": "user",   "version": 3 }
+Response JSON:
+{   "status": "merged",   "scene_id": "scene_17500",   "conflict": false,   "version": 4 }
+GET /conflicts
+Funzione (IT): Restituisce le scene in conflitto tra cloud e gateway.
+Function (EN): Returns conflicting scenes between cloud and gateway.
+Response JSON:
+{   "conflicts": [     {       "scene_id": "scene_17492",       "cloud_version": 3,       "gateway_version": 4,       "resolution": "pending"     }   ] }
+4) Gateway API (Local)
+POST /gateway/sync
+Funzione (IT): Sincronizza le scene tra cloud e gateway con protocollo bidirezionale.
+Function (EN): Synchronizes scenes between cloud and gateway with bidirectional protocol.
+Request JSON:
+{   "gateway_id": "home-ita-001",   "scenes": [ { "scene_id": "scene_17500", "...": "..." } ] }
+Response JSON:
+{ "status": "ok", "synced": 15, "timestamp": "2025-10-17T20:22:00Z" }
+POST /activate
+Funzione (IT): Attiva una scena locale e restituisce il tempo di esecuzione.
+Function (EN): Activates a local scene and returns execution time.
+Response JSON:
+{ "status": "executed", "scene_id": "scene_17500", "duration": "2.3s" }
+POST /cache/ack
+Funzione (IT): Conferma al server l’avvenuta invalidazione della cache locale.
+Function (EN): Confirms to server that local cache invalidation is completed.
+Request JSON:
+{ "update_id": "upd_20251017_01", "status": "acknowledged" }
+Response JSON:
+{ "acknowledged": true, "timestamp": "2025-10-17T20:25:00Z" }
+5) Error Handling & Security
+Code
+Description (IT)
+Description (EN)
+200
+OK
+Success
+400
+Richiesta non valida
+Bad Request
+401
+Token non valido o scaduto
+Unauthorized
+403
+Permesso negato
+Forbidden
+404
+Risorsa non trovata
+Not Found
+408
+Timeout richiesta
+Request Timeout
+409
+Conflitto di versione
+Conflict
+429
+Troppe richieste
+Too Many Requests
+500
+Errore interno
+Internal Server Error
+
+Security Policies:
+• HTTPS + mTLS obbligatorio per comunicazioni gateway↔cloud.
+• JWT con refresh e rotazione ogni 24h.
+• Rate limit: 100 req/min per utente.
+• Audit log firmati con ID transazione univoco.
