@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +8,9 @@ import Sidebar from '../../components/ui/Sidebar';
 import { RootStackParamList, TabParamList } from '../../navigation/types';
 import { useGateways } from '../../contexts/GatewayContext';
 import { useAreas } from '../../contexts/AreaContext';
+import { useDevices } from '../../contexts/DeviceContext';
 import type { Area } from '../../contexts/AreaContext';
+import { syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
 
 type AreaScreenProps = {
   navigation: CompositeNavigationProp<
@@ -19,8 +21,12 @@ type AreaScreenProps = {
 
 const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
   const [sidebarVisible, setSidebarVisible] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const syncedGatewayIdsRef = useRef<Set<string>>(new Set());
   const { selectedGateway } = useGateways();
-  const { getAreasByGatewayId } = useAreas();
+  const { areas: allAreas, getAreasByGatewayId, setAreasData } = useAreas();
+  const { devices: allDevices, setDevicesData } = useDevices();
   const rootNav = navigation.getParent() as NativeStackNavigationProp<RootStackParamList> | undefined;
 
   const areas = selectedGateway ? getAreasByGatewayId(selectedGateway.id) : [];
@@ -56,6 +62,45 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
     rootNav?.navigate('Device', { areaId: area.id, areaName: area.name });
   };
 
+  useEffect(() => {
+    const run = async () => {
+      if (!selectedGateway) return;
+      if (isSyncing) return;
+      if (syncedGatewayIdsRef.current.has(selectedGateway.id)) return;
+
+      setIsSyncing(true);
+      setSyncError(null);
+      try {
+        const synced = await syncHuaweiGatewayAreasAndBulbs({
+          localGatewayId: selectedGateway.id,
+          hostId: selectedGateway.gatewayId,
+        });
+
+        const nextAreas = [
+          ...allAreas.filter((a) => a.gatewayId !== selectedGateway.id),
+          ...synced.areas,
+        ];
+        await setAreasData(nextAreas);
+
+        const nextDevices = [
+          ...allDevices.filter((d) => !d.id.startsWith(`device_hw_${selectedGateway.id}_`)),
+          ...synced.devices,
+        ];
+        await setDevicesData(nextDevices);
+
+        syncedGatewayIdsRef.current.add(selectedGateway.id);
+      } catch (error) {
+        setSyncError(
+          error instanceof Error ? error.message : 'Failed to sync areas and devices.'
+        );
+      } finally {
+        setIsSyncing(false);
+      }
+    };
+
+    run();
+  }, [selectedGateway, isSyncing, allAreas, allDevices, setAreasData, setDevicesData]);
+
   if (!selectedGateway) {
     return (
       <>
@@ -85,6 +130,11 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
         <ScrollView className="flex-1 bg-white">
           <View className="flex-1 justify-center items-center px-6 py-12">
             <Text className="text-sm text-gray-500 mb-2">Area for: {selectedGateway.name}</Text>
+            {isSyncing && (
+              <Text className="text-sm text-gray-500 mb-2">
+                Syncing areas and bulb devices from gateway...
+              </Text>
+            )}
             <View className="items-center mb-8">
               <View className="w-20 h-20 bg-gray-100 rounded-full justify-center items-center mb-4">
                 <Ionicons name="location-outline" size={40} color="#6B6B6B" />
@@ -93,6 +143,9 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
               <Text className="text-base text-gray-600 text-center max-w-xs">
                 Create areas to organize your smart home devices. Tap an area to manage its devices.
               </Text>
+              {syncError && (
+                <Text className="text-sm text-red-600 text-center mt-3 max-w-xs">{syncError}</Text>
+              )}
             </View>
             <TouchableOpacity
               onPress={handleAddArea}
