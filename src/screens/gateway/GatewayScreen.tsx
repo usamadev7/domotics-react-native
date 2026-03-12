@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { CompositeNavigationProp } from '@react-navigation/native';
@@ -7,7 +7,10 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Sidebar from '../../components/ui/Sidebar';
 import { RootStackParamList, TabParamList } from '../../navigation/types';
 import { useGateways } from '../../contexts/GatewayContext';
+import { useAreas } from '../../contexts/AreaContext';
+import { useDevices } from '../../contexts/DeviceContext';
 import type { Gateway } from '../../contexts/GatewayContext';
+import { syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
 
 type GatewayScreenProps = {
   navigation: CompositeNavigationProp<
@@ -18,7 +21,10 @@ type GatewayScreenProps = {
 
 const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
   const [sidebarVisible, setSidebarVisible] = useState(false);
+  const [syncingGatewayId, setSyncingGatewayId] = useState<string | null>(null);
   const { gateways, selectedGatewayId, setSelectedGatewayId } = useGateways();
+  const { areas, setAreasData } = useAreas();
+  const { devices, setDevicesData } = useDevices();
 
   const rootNav = navigation.getParent() as NativeStackNavigationProp<RootStackParamList> | undefined;
 
@@ -47,6 +53,34 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
 
   const handleAddGateway = () => {
     rootNav?.navigate('AddGateway');
+  };
+
+  const handleSelectGateway = async (gateway: Gateway) => {
+    if (syncingGatewayId) return;
+    setSyncingGatewayId(gateway.id);
+    try {
+      await setSelectedGatewayId(gateway.id);
+      const synced = await syncHuaweiGatewayAreasAndBulbs({
+        localGatewayId: gateway.id,
+        hostId: gateway.gatewayId,
+      });
+
+      const nextAreas = [...areas.filter((a) => a.gatewayId !== gateway.id), ...synced.areas];
+      await setAreasData(nextAreas);
+
+      const nextDevices = [
+        ...devices.filter((d) => !d.id.startsWith(`device_hw_${gateway.id}_`)),
+        ...synced.devices,
+      ];
+      await setDevicesData(nextDevices);
+    } catch (error) {
+      Alert.alert(
+        'Sync failed',
+        error instanceof Error ? error.message : 'Unable to sync gateway areas/devices.'
+      );
+    } finally {
+      setSyncingGatewayId(null);
+    }
   };
 
   if (gateways.length === 0) {
@@ -94,7 +128,8 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
             key={gw.id}
             gateway={gw}
             isSelected={selectedGatewayId === gw.id}
-            onSelect={() => setSelectedGatewayId(gw.id)}
+            isSyncing={syncingGatewayId === gw.id}
+            onSelect={() => handleSelectGateway(gw)}
           />
         ))}
         <TouchableOpacity
@@ -118,10 +153,12 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
 function GatewayCard({
   gateway,
   isSelected,
+  isSyncing,
   onSelect,
 }: {
   gateway: Gateway;
   isSelected: boolean;
+  isSyncing: boolean;
   onSelect: () => void;
 }) {
   return (
@@ -136,6 +173,9 @@ function GatewayCard({
         <View className="flex-1">
           <Text className="text-base font-semibold text-gray-900">{gateway.name}</Text>
           <Text className="text-sm text-gray-500 mt-0.5">ID: {gateway.gatewayId}</Text>
+          {isSyncing && (
+            <Text className="text-xs text-gray-500 mt-1">Syncing areas and bulb devices...</Text>
+          )}
         </View>
         {isSelected && (
           <Ionicons name="checkmark-circle" size={24} color="#A61E1D" />

@@ -16,6 +16,36 @@ export type HuaweiGateway = {
   gatewayIsOnline?: string;
 };
 
+export type HuaweiArea = {
+  areaCode: string | number;
+  areaName: string;
+};
+
+export type HuaweiDevice = {
+  eleCode?: number;
+  eleAreaCode: string | number;
+  eleName: string;
+  eleId: string;
+  eleFactoryType?: number | string;
+  eleType?: number;
+};
+
+export type SyncedArea = {
+  id: string;
+  name: string;
+  gatewayId: string;
+};
+
+export type SyncedDevice = {
+  id: string;
+  name: string;
+  areaId: string;
+  deviceTypeId: string;
+  deviceId?: string;
+  factory?: string;
+  isOn?: boolean;
+};
+
 function buildUrl(path: string, params: Record<string, string>): string {
   const url = new URL(`${HUAWEI_BASE_URL}${path}`);
   Object.entries(params).forEach(([key, value]) => {
@@ -64,6 +94,87 @@ export async function loginHuaweiUser(params: {
 export async function getHuaweiGatewayList(userName: string): Promise<HuaweiGateway[]> {
   const data = await request<HuaweiGateway[]>('/getGatewayList', { userName });
   return Array.isArray(data) ? data : [];
+}
+
+export async function getHuaweiAreaList(hostId: string): Promise<HuaweiArea[]> {
+  const data = await request<HuaweiArea[]>('/getAreaList', { hostId });
+  return Array.isArray(data) ? data : [];
+}
+
+export async function getHuaweiDeviceList(hostId: string): Promise<HuaweiDevice[]> {
+  const data = await request<HuaweiDevice[]>('/getDeviceList', { hostId });
+  return Array.isArray(data) ? data : [];
+}
+
+// We currently support only bulb ON/OFF, so we sync only eleType=2 devices.
+function isBulbDevice(device: HuaweiDevice): boolean {
+  return Number(device.eleType) === 2;
+}
+
+export async function syncHuaweiGatewayAreasAndBulbs(params: {
+  localGatewayId: string;
+  hostId: string;
+}): Promise<{ areas: SyncedArea[]; devices: SyncedDevice[] }> {
+  const { localGatewayId, hostId } = params;
+  const [areasResponse, devicesResponse] = await Promise.all([
+    getHuaweiAreaList(hostId),
+    getHuaweiDeviceList(hostId),
+  ]);
+
+  const allAreaCodes = areasResponse
+    .map((area) => String(area.areaCode ?? '').trim())
+    .filter(Boolean);
+  const hasUniqueAreaCodes = new Set(allAreaCodes).size > 1;
+
+  const areaCodeToArea = new Map<string, SyncedArea>();
+  const syncedAreas: SyncedArea[] = [];
+
+  areasResponse.forEach((area, index) => {
+    const rawCode = String(area.areaCode ?? '').trim();
+    const resolvedCode =
+      hasUniqueAreaCodes && rawCode !== '' ? rawCode : String(index);
+    const areaId = `area_hw_${localGatewayId}_${resolvedCode}`;
+    const syncedArea: SyncedArea = {
+      id: areaId,
+      name: (area.areaName || `Area ${resolvedCode}`).trim(),
+      gatewayId: localGatewayId,
+    };
+    syncedAreas.push(syncedArea);
+    areaCodeToArea.set(resolvedCode, syncedArea);
+  });
+
+  const syncedDevices: SyncedDevice[] = [];
+  devicesResponse.forEach((device) => {
+    if (!isBulbDevice(device)) return;
+
+    const areaCode = String(device.eleAreaCode ?? '').trim();
+    let linkedArea = areaCodeToArea.get(areaCode);
+    if (!linkedArea) {
+      const fallbackArea: SyncedArea = {
+        id: `area_hw_${localGatewayId}_${areaCode || 'unknown'}`,
+        name: `Area ${areaCode || 'Unknown'}`,
+        gatewayId: localGatewayId,
+      };
+      linkedArea = fallbackArea;
+      areaCodeToArea.set(areaCode || 'unknown', fallbackArea);
+      syncedAreas.push(fallbackArea);
+    }
+
+    syncedDevices.push({
+      id: `device_hw_${localGatewayId}_${device.eleId}`,
+      name: (device.eleName || `Bulb ${device.eleId}`).trim(),
+      areaId: linkedArea.id,
+      deviceTypeId: 'light',
+      deviceId: String(device.eleId),
+      factory:
+        device.eleFactoryType === undefined
+          ? undefined
+          : String(device.eleFactoryType),
+      isOn: false,
+    });
+  });
+
+  return { areas: syncedAreas, devices: syncedDevices };
 }
 
 export async function registerHuaweiUser(_params: {

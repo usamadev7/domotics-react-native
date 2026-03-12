@@ -13,7 +13,7 @@ type GatewayContextType = {
   selectedGatewayId: string | null;
   addGateway: (gateway: Omit<Gateway, 'id'>) => Promise<void>;
   removeGateway: (id: string) => Promise<void>;
-  setSelectedGatewayId: (id: string | null) => void;
+  setSelectedGatewayId: (id: string | null) => Promise<void>;
   setGatewaysData: (list: Gateway[], selectedId?: string | null) => Promise<void>;
   selectedGateway: Gateway | null;
 };

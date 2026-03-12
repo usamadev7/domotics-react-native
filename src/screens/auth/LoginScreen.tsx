@@ -6,7 +6,12 @@ import { AuthLayout } from '../../components/layouts';
 import { colors, spacing, fontSize, fontFamily } from '../../theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { useGateways } from '../../contexts/GatewayContext';
-import { getHuaweiGatewayList } from '../../services/huaweiSmartApi';
+import { useAreas } from '../../contexts/AreaContext';
+import { useDevices } from '../../contexts/DeviceContext';
+import {
+  getHuaweiGatewayList,
+  syncHuaweiGatewayAreasAndBulbs,
+} from '../../services/huaweiSmartApi';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -26,6 +31,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { login } = useAuth();
   const { setGatewaysData } = useGateways();
+  const { areas, setAreasData } = useAreas();
+  const { devices, setDevicesData } = useDevices();
 
   const handleLogin = async () => {
     const normalizedUserName = userName.trim();
@@ -48,6 +55,27 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
         password: gateway.gatewayPwd,
       }));
       await setGatewaysData(mapped, mapped[0]?.id ?? null);
+
+      // Step 2 sync: after login, fetch areas + only bulb devices for selected gateway.
+      if (mapped[0]) {
+        const selectedGateway = mapped[0];
+        const synced = await syncHuaweiGatewayAreasAndBulbs({
+          localGatewayId: selectedGateway.id,
+          hostId: selectedGateway.gatewayId,
+        });
+
+        const nextAreas = [
+          ...areas.filter((a) => a.gatewayId !== selectedGateway.id),
+          ...synced.areas,
+        ];
+        await setAreasData(nextAreas);
+
+        const nextDevices = [
+          ...devices.filter((d) => !d.id.startsWith(`device_hw_${selectedGateway.id}_`)),
+          ...synced.devices,
+        ];
+        await setDevicesData(nextDevices);
+      }
     } catch (error) {
       console.error('Login failed:', error);
       Alert.alert('Login failed', error instanceof Error ? error.message : 'Please try again.');
