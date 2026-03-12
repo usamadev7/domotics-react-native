@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, Input } from '../../components/ui';
 import { AuthLayout } from '../../components/layouts';
 import { colors, spacing, fontSize, fontFamily } from '../../theme';
 import { useAuth } from '../../contexts/AuthContext';
+import { useGateways } from '../../contexts/GatewayContext';
+import { getHuaweiGatewayList } from '../../services/huaweiSmartApi';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -18,20 +20,39 @@ type LoginScreenProps = {
 };
 
 const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
-  const [email, setEmail] = useState('');
+  const [userName, setUserName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { login } = useAuth();
+  const { setGatewaysData } = useGateways();
 
   const handleLogin = async () => {
+    const normalizedUserName = userName.trim();
+    if (!normalizedUserName || !password.trim()) {
+      Alert.alert('Missing details', 'Please enter username and password.');
+      return;
+    }
+
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
     try {
-      // In a real app, you would validate credentials with your API first
-      // For now, we'll just call login to set the auth state
-      await login();
-      // Navigation will automatically redirect to Home due to auth state change
+      await login({ userName: normalizedUserName, userPwd: password });
+
+      const gateways = await getHuaweiGatewayList(normalizedUserName);
+      const mapped = gateways.map((gateway) => ({
+        id: `gw_${gateway.gatewayId}`,
+        name: gateway.gatewayName?.trim() || gateway.gatewayId,
+        gatewayId: gateway.gatewayId,
+        password: gateway.gatewayPwd,
+      }));
+      await setGatewaysData(mapped, mapped[0]?.id ?? null);
     } catch (error) {
       console.error('Login failed:', error);
-      // Handle error (show error message to user)
+      Alert.alert('Login failed', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -46,13 +67,13 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       {/* Form */}
       <View style={styles.formContainer}>
         <Input
-          label="Email"
-          placeholder="Enter your email"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
+          label="Username"
+          placeholder="Enter your username"
+          value={userName}
+          onChangeText={setUserName}
+          keyboardType="default"
           autoCapitalize="none"
-          autoComplete="email"
+          autoComplete="username"
         />
 
         <Input
@@ -74,7 +95,12 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
         </TouchableOpacity>
 
-        <Button title="Sign In" onPress={handleLogin} style={styles.loginButton} />
+        <Button
+          title="Sign In"
+          onPress={handleLogin}
+          style={styles.loginButton}
+          loading={isSubmitting}
+        />
       </View>
 
       {/* Divider */}

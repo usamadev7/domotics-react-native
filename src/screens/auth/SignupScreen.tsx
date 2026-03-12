@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, Input } from '../../components/ui';
 import { AuthLayout } from '../../components/layouts';
 import { colors, spacing, fontSize, fontFamily } from '../../theme';
+import { registerHuaweiUser } from '../../services/huaweiSmartApi';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -22,9 +23,22 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSignup = () => {
-    // UI only - no actual registration
-    navigation.navigate('Success', { type: 'signup' });
+  const handleSignup = async () => {
+    try {
+      await registerHuaweiUser({
+        userName: email.trim(),
+        userPwd: password,
+        fullName: fullName.trim(),
+      });
+      navigation.navigate('Success', { type: 'signup' });
+    } catch (error) {
+      Alert.alert(
+        'Registration unavailable',
+        error instanceof Error
+          ? error.message
+          : 'Registration API details are required to enable signup.'
+      );
+    }
   };
 
   return (

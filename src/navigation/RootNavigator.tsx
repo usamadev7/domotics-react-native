@@ -25,10 +25,10 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const AUTH_SCREENS: (keyof RootStackParamList)[] = ['Login', 'Signup', 'ForgotPassword', 'Success'];
 
 // Protected screens that require authentication
-const PROTECTED_SCREENS: (keyof RootStackParamList)[] = ['Home'];
+const PROTECTED_SCREENS: (keyof RootStackParamList)[] = ['Home', 'MainTabs'];
 
 // 🔧 DEVELOPMENT: Set to true to disable auth redirects
-const BYPASS_AUTH_REDIRECTS = true;
+const BYPASS_AUTH_REDIRECTS = false;
 
 const RootNavigator = () => {
   const { isAuthenticated, isLoading } = useAuth();
@@ -58,7 +58,7 @@ const RootNavigator = () => {
       isRedirectingRef.current = true;
       navigationRef.current.reset({
         index: 0,
-        routes: [{ name: 'Home' }],
+        routes: [{ name: 'MainTabs' }],
       });
       setTimeout(() => {
         isRedirectingRef.current = false;

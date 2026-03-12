@@ -1,19 +1,21 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { storage } from '../utils/storage';
+import { loginHuaweiUser } from '../services/huaweiSmartApi';
 
 interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: () => Promise<void>;
+  login: (params: { userName: string; userPwd: string }) => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_TOKEN_KEY = 'auth_token';
+const AUTH_CREDENTIALS_KEY = 'auth_credentials';
 
 // 🔧 DEVELOPMENT: Set to true to bypass authentication
-const BYPASS_AUTH = true;
+const BYPASS_AUTH = false;
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(BYPASS_AUTH);
@@ -42,11 +44,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const login = async () => {
+  const login = async ({ userName, userPwd }: { userName: string; userPwd: string }) => {
     try {
-      // In a real app, you would validate credentials and get a token from your API
-      // For now, we'll just store a dummy token
-      await storage.setItem(AUTH_TOKEN_KEY, 'dummy_token');
+      await loginHuaweiUser({ userName, userPwd });
+      await storage.setItem(AUTH_TOKEN_KEY, `huawei_${userName}`);
+      await storage.setItem(
+        AUTH_CREDENTIALS_KEY,
+        JSON.stringify({
+          userName,
+          userPwd,
+        })
+      );
       setIsAuthenticated(true);
     } catch (error) {
       console.error('Error during login:', error);
@@ -57,6 +65,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = async () => {
     try {
       await storage.removeItem(AUTH_TOKEN_KEY);
+      await storage.removeItem(AUTH_CREDENTIALS_KEY);
       setIsAuthenticated(false);
     } catch (error) {
       console.error('Error during logout:', error);
