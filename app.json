@@ -60,7 +60,16 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "For voice chat with the AI agent"
+        "NSMicrophoneUsageDescription": "For voice chat with the AI agent",
+        "NSAppTransportSecurity": {
+          "NSExceptionDomains": {
+            "webservice.cnmtech.com": {
+              "NSIncludesSubdomains": true,
+              "NSExceptionAllowsInsecureHTTPLoads": true,
+              "NSExceptionMinimumTLSVersion": "TLSv1.0"
+            }
+          }
+        }
       },
       "bitcode": false,
       "bundleIdentifier": "com.anonymous.domoticsreactapp"
