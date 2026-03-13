@@ -31,13 +31,17 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
     navigation.navigate('SelectDeviceType', { areaId, areaName });
   };
 
-  const refreshGatewaySync = React.useCallback(async () => {
+  const refreshGatewaySync = React.useCallback(async (overridePowerByDeviceId?: Record<string, boolean>) => {
     if (!selectedGateway) return;
-    const previousPowerByDeviceId = Object.fromEntries(
+    const basePowerByDeviceId = Object.fromEntries(
       allDevices
         .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
         .map((d) => [String(d.deviceId), !!d.isOn])
     );
+    const previousPowerByDeviceId = {
+      ...basePowerByDeviceId,
+      ...(overridePowerByDeviceId ?? {}),
+    };
     const synced = await syncHuaweiGatewayAreasAndBulbs({
       localGatewayId: selectedGateway.id,
       hostId: selectedGateway.gatewayId,
@@ -81,7 +85,7 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
         });
 
         await setDevicePower(deviceRecordId, nextIsOn);
-        await refreshGatewaySync();
+        await refreshGatewaySync({ [eleId]: nextIsOn });
       } catch (error) {
         Alert.alert(
           'Control failed',
