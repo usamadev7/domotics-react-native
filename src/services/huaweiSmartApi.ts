@@ -132,6 +132,35 @@ export async function controlHuaweiBulb(params: {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Dedicated ON/OFF power state store
+// Stored separately from the full device list so syncs never wipe it.
+// Key: Huawei eleId   Value: true = ON, false = OFF
+// ---------------------------------------------------------------------------
+const POWER_STATE_KEY = 'domotics_power_state';
+
+export async function savePowerState(eleId: string, isOn: boolean): Promise<void> {
+  const { storage } = await import('../utils/storage');
+  const raw = await storage.getItem(POWER_STATE_KEY);
+  let current: Record<string, boolean> = {};
+  try {
+    if (raw) current = JSON.parse(raw) as Record<string, boolean>;
+  } catch { /* start fresh */ }
+  current[eleId] = isOn;
+  await storage.setItem(POWER_STATE_KEY, JSON.stringify(current));
+}
+
+export async function loadAllPowerStates(): Promise<Record<string, boolean>> {
+  const { storage } = await import('../utils/storage');
+  const raw = await storage.getItem(POWER_STATE_KEY);
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
+
 export async function getStoredHuaweiCredentials(): Promise<StoredHuaweiCredentials | null> {
   // Lazy import to avoid coupling service module load with storage init.
   const { storage } = await import('../utils/storage');
@@ -149,6 +178,21 @@ export async function getStoredHuaweiCredentials(): Promise<StoredHuaweiCredenti
 // We currently support only bulb ON/OFF, so we sync only eleType=2 devices.
 function isBulbDevice(device: HuaweiDevice): boolean {
   return Number(device.eleType) === 2;
+}
+
+function resolveDevicePowerState(
+  eleStatus: unknown,
+  fallbackState: boolean
+): boolean {
+  if (typeof eleStatus === 'boolean') {
+    return eleStatus;
+  }
+  const normalized = Number(eleStatus);
+  if (!Number.isNaN(normalized)) {
+    // Huawei docs: 0=Off, 1=On, 2=Stop
+    return normalized === 1;
+  }
+  return fallbackState;
 }
 
 export async function syncHuaweiGatewayAreasAndBulbs(params: {
@@ -212,9 +256,10 @@ export async function syncHuaweiGatewayAreasAndBulbs(params: {
           ? undefined
           : String(device.eleFactoryType),
       isOn:
-        typeof device.eleStatus === 'number'
-          ? device.eleStatus === 1
-          : previousPowerByDeviceId[String(device.eleId)] ?? false,
+        resolveDevicePowerState(
+          device.eleStatus,
+          previousPowerByDeviceId[String(device.eleId)] ?? false
+        ),
     });
   });
 

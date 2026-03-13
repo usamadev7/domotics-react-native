@@ -10,7 +10,7 @@ import { useGateways } from '../../contexts/GatewayContext';
 import { useAreas } from '../../contexts/AreaContext';
 import { useDevices } from '../../contexts/DeviceContext';
 import type { Gateway } from '../../contexts/GatewayContext';
-import { syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
+import { loadAllPowerStates, syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
 
 type GatewayScreenProps = {
   navigation: CompositeNavigationProp<
@@ -60,11 +60,7 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
     setSyncingGatewayId(gateway.id);
     try {
       await setSelectedGatewayId(gateway.id);
-      const previousPowerByDeviceId = Object.fromEntries(
-        devices
-          .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
-          .map((d) => [String(d.deviceId), !!d.isOn])
-      );
+      const previousPowerByDeviceId = await loadAllPowerStates();
       const synced = await syncHuaweiGatewayAreasAndBulbs({
         localGatewayId: gateway.id,
         hostId: gateway.gatewayId,

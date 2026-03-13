@@ -6,6 +6,7 @@ import { useDevices } from '../../contexts/DeviceContext';
 import {
   getHuaweiGatewayList,
   getStoredHuaweiCredentials,
+  loadAllPowerStates,
   syncHuaweiGatewayAreasAndBulbs,
 } from '../../services/huaweiSmartApi';
 
@@ -13,7 +14,7 @@ const HuaweiBootstrapSync: React.FC = () => {
   const { isAuthenticated, isLoading } = useAuth();
   const { setGatewaysData } = useGateways();
   const { setAreasData } = useAreas();
-  const { devices, setDevicesData } = useDevices();
+  const { setDevicesData } = useDevices();
   const lastSyncedUserRef = React.useRef<string | null>(null);
   const syncingRef = React.useRef(false);
 
@@ -50,19 +51,17 @@ const HuaweiBootstrapSync: React.FC = () => {
           return;
         }
 
-        const selectedGateway = mapped[0];
-        const previousPowerByDeviceId = Object.fromEntries(
-          devices
-            .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
-            .map((d) => [String(d.deviceId), !!d.isOn])
-        );
+        // Use the dedicated power state store as the authoritative source.
+        // This is a small {eleId: boolean} map written every time the user
+        // toggles a bulb, so it always has the correct last-known state.
+        const previousPowerByDeviceId = await loadAllPowerStates();
+
         const synced = await syncHuaweiGatewayAreasAndBulbs({
-          localGatewayId: selectedGateway.id,
-          hostId: selectedGateway.gatewayId,
+          localGatewayId: mapped[0].id,
+          hostId: mapped[0].gatewayId,
           previousPowerByDeviceId,
         });
 
-        // Replace stale/demo cache with latest data for authenticated user.
         await setAreasData(synced.areas);
         await setDevicesData(synced.devices);
         lastSyncedUserRef.current = creds.userName;
@@ -74,7 +73,10 @@ const HuaweiBootstrapSync: React.FC = () => {
     };
 
     run();
-  }, [isAuthenticated, isLoading, setGatewaysData, setAreasData, setDevicesData, devices]);
+    // Intentionally NOT including devices — reading in-memory devices caused an
+    // infinite re-sync loop whenever setDevicesData updated the context.
+    // Power state is now read directly from the persistent store instead.
+  }, [isAuthenticated, isLoading, setGatewaysData, setAreasData, setDevicesData]);
 
   return null;
 };

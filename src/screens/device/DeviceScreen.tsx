@@ -11,6 +11,8 @@ import { RootStackParamList } from '../../navigation/types';
 import {
   controlHuaweiBulb,
   getStoredHuaweiCredentials,
+  loadAllPowerStates,
+  savePowerState,
   syncHuaweiGatewayAreasAndBulbs,
 } from '../../services/huaweiSmartApi';
 
@@ -27,36 +29,57 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
   const devices = getDevicesByAreaId(areaId);
   const [updatingDeviceId, setUpdatingDeviceId] = React.useState<string | null>(null);
 
+  // Refs so refreshGatewaySync stays stable (same function reference) even when
+  // allDevices/allAreas change after a sync write. Without this, the sync useEffect
+  // restarts on every device update, causing an infinite polling loop.
+  const allDevicesRef = React.useRef(allDevices);
+  const allAreasRef = React.useRef(allAreas);
+  const updatingDeviceIdRef = React.useRef(updatingDeviceId);
+  React.useEffect(() => { allDevicesRef.current = allDevices; }, [allDevices]);
+  React.useEffect(() => { allAreasRef.current = allAreas; }, [allAreas]);
+  React.useEffect(() => { updatingDeviceIdRef.current = updatingDeviceId; }, [updatingDeviceId]);
+
   const handleAddDevice = () => {
     navigation.navigate('SelectDeviceType', { areaId, areaName });
   };
 
+  // refreshGatewaySync only depends on selectedGateway and the two stable setters,
+  // NOT on allDevices/allAreas, so its reference stays stable between renders.
   const refreshGatewaySync = React.useCallback(async (overridePowerByDeviceId?: Record<string, boolean>) => {
     if (!selectedGateway) return;
-    const basePowerByDeviceId = Object.fromEntries(
-      allDevices
+
+    // Dedicated power state store is the authoritative source.
+    // In-memory state is merged on top as a secondary source.
+    const storedPowerStates = await loadAllPowerStates();
+    const inMemoryPowerStates = Object.fromEntries(
+      allDevicesRef.current
         .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
         .map((d) => [String(d.deviceId), !!d.isOn])
     );
-    const previousPowerByDeviceId = {
-      ...basePowerByDeviceId,
+    const previousPowerByDeviceId: Record<string, boolean> = {
+      ...storedPowerStates,
+      ...inMemoryPowerStates,
       ...(overridePowerByDeviceId ?? {}),
     };
+
     const synced = await syncHuaweiGatewayAreasAndBulbs({
       localGatewayId: selectedGateway.id,
       hostId: selectedGateway.gatewayId,
       previousPowerByDeviceId,
     });
 
-    const nextAreas = [...allAreas.filter((a) => a.gatewayId !== selectedGateway.id), ...synced.areas];
+    const nextAreas = [
+      ...allAreasRef.current.filter((a) => a.gatewayId !== selectedGateway.id),
+      ...synced.areas,
+    ];
     await setAreasData(nextAreas);
 
     const nextDevices = [
-      ...allDevices.filter((d) => !d.id.startsWith(`device_hw_${selectedGateway.id}_`)),
+      ...allDevicesRef.current.filter((d) => !d.id.startsWith(`device_hw_${selectedGateway.id}_`)),
       ...synced.devices,
     ];
     await setDevicesData(nextDevices);
-  }, [selectedGateway, allDevices, allAreas, setAreasData, setDevicesData]);
+  }, [selectedGateway, setAreasData, setDevicesData]);
 
   const handleToggleBulb = React.useCallback(
     async (deviceRecordId: string, nextIsOn: boolean, eleId?: string) => {
@@ -68,7 +91,7 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
         Alert.alert('Missing device ID', 'This bulb cannot be controlled because device ID is missing.');
         return;
       }
-      if (updatingDeviceId) return;
+      if (updatingDeviceIdRef.current) return;
 
       setUpdatingDeviceId(deviceRecordId);
       try {
@@ -84,6 +107,9 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
           turnOn: nextIsOn,
         });
 
+        // Persist to dedicated power state store FIRST so the next sync
+        // reads the correct state even before the context write finishes.
+        await savePowerState(eleId, nextIsOn);
         await setDevicePower(deviceRecordId, nextIsOn);
         await refreshGatewaySync({ [eleId]: nextIsOn });
       } catch (error) {
@@ -95,8 +121,34 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
         setUpdatingDeviceId(null);
       }
     },
-    [selectedGateway, updatingDeviceId, setDevicePower, refreshGatewaySync]
+    [selectedGateway, setDevicePower, refreshGatewaySync]
   );
+
+  // Background poll — refreshGatewaySync is now stable so this interval is created
+  // once per gateway selection and runs every 5 s without restarting on each render.
+  React.useEffect(() => {
+    if (!selectedGateway) return;
+    let cancelled = false;
+
+    const syncNow = async () => {
+      if (cancelled || updatingDeviceIdRef.current) return;
+      try {
+        await refreshGatewaySync();
+      } catch (error) {
+        console.warn('Background bulb sync failed:', error);
+      }
+    };
+
+    void syncNow();
+    const intervalId = setInterval(() => {
+      void syncNow();
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [selectedGateway, refreshGatewaySync]);
 
   return (
     <ScrollView className="flex-1 bg-white" contentContainerStyle={{ padding: 24 }}>
