@@ -35,7 +35,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const checkAuthStatus = async () => {
     try {
       const token = await storage.getItem(AUTH_TOKEN_KEY);
-      setIsAuthenticated(!!token);
+      const credentials = await storage.getItem(AUTH_CREDENTIALS_KEY);
+      const hasValidSession = !!token && !!credentials;
+      if (!!token && !credentials) {
+        await storage.removeItem(AUTH_TOKEN_KEY);
+      }
+      setIsAuthenticated(hasValidSession);
     } catch (error) {
       console.error('Error checking auth status:', error);
       setIsAuthenticated(false);

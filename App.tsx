@@ -15,6 +15,7 @@ import { AreaProvider } from './src/contexts/AreaContext';
 import { DeviceProvider } from './src/contexts/DeviceContext';
 import { SceneProvider } from './src/contexts/SceneContext';
 import SceneScheduler from './src/components/scene/SceneScheduler';
+import HuaweiBootstrapSync from './src/components/sync/HuaweiBootstrapSync';
 
 const App = () => {
   const [fontsLoaded] = useFonts({
@@ -37,6 +38,7 @@ const App = () => {
         <AreaProvider>
           <DeviceProvider>
             <SceneProvider>
+              <HuaweiBootstrapSync />
               <RootNavigator />
               <SceneScheduler />
               <StatusBar style="dark" />
