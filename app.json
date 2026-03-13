@@ -55,7 +55,8 @@
         {
           "iosMicrophonePermission": "$(PRODUCT_NAME) uses the microphone to send your voice to the avatar."
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "ios": {
       "supportsTablet": true,

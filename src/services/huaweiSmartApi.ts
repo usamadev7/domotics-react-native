@@ -28,6 +28,7 @@ export type HuaweiDevice = {
   eleId: string;
   eleFactoryType?: number | string;
   eleType?: number;
+  eleStatus?: number;
 };
 
 export type SyncedArea = {
@@ -44,6 +45,11 @@ export type SyncedDevice = {
   deviceId?: string;
   factory?: string;
   isOn?: boolean;
+};
+
+type StoredHuaweiCredentials = {
+  userName: string;
+  userPwd: string;
 };
 
 function buildUrl(path: string, params: Record<string, string>): string {
@@ -106,6 +112,40 @@ export async function getHuaweiDeviceList(hostId: string): Promise<HuaweiDevice[
   return Array.isArray(data) ? data : [];
 }
 
+export async function controlHuaweiBulb(params: {
+  hostId: string;
+  eleId: string;
+  userName: string;
+  turnOn: boolean;
+  ip?: string;
+  prot?: string;
+}): Promise<void> {
+  const { hostId, eleId, userName, turnOn, ip = '127.0.0.1', prot = '8080' } = params;
+  await request<string>('/ctlDeviceWeb', {
+    ctlType: '1',
+    hostId,
+    eleId,
+    eleCmd: turnOn ? '1' : '0',
+    userName,
+    ip,
+    prot,
+  });
+}
+
+export async function getStoredHuaweiCredentials(): Promise<StoredHuaweiCredentials | null> {
+  // Lazy import to avoid coupling service module load with storage init.
+  const { storage } = await import('../utils/storage');
+  const raw = await storage.getItem('auth_credentials');
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as StoredHuaweiCredentials;
+    if (!parsed?.userName || !parsed?.userPwd) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 // We currently support only bulb ON/OFF, so we sync only eleType=2 devices.
 function isBulbDevice(device: HuaweiDevice): boolean {
   return Number(device.eleType) === 2;
@@ -114,8 +154,9 @@ function isBulbDevice(device: HuaweiDevice): boolean {
 export async function syncHuaweiGatewayAreasAndBulbs(params: {
   localGatewayId: string;
   hostId: string;
+  previousPowerByDeviceId?: Record<string, boolean>;
 }): Promise<{ areas: SyncedArea[]; devices: SyncedDevice[] }> {
-  const { localGatewayId, hostId } = params;
+  const { localGatewayId, hostId, previousPowerByDeviceId = {} } = params;
   const [areasResponse, devicesResponse] = await Promise.all([
     getHuaweiAreaList(hostId),
     getHuaweiDeviceList(hostId),
@@ -170,7 +211,10 @@ export async function syncHuaweiGatewayAreasAndBulbs(params: {
         device.eleFactoryType === undefined
           ? undefined
           : String(device.eleFactoryType),
-      isOn: false,
+      isOn:
+        typeof device.eleStatus === 'number'
+          ? device.eleStatus === 1
+          : previousPowerByDeviceId[String(device.eleId)] ?? false,
     });
   });
 

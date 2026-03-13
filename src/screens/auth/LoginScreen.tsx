@@ -59,9 +59,15 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       // Step 2 sync: after login, fetch areas + only bulb devices for selected gateway.
       if (mapped[0]) {
         const selectedGateway = mapped[0];
+        const previousPowerByDeviceId = Object.fromEntries(
+          devices
+            .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
+            .map((d) => [String(d.deviceId), !!d.isOn])
+        );
         const synced = await syncHuaweiGatewayAreasAndBulbs({
           localGatewayId: selectedGateway.id,
           hostId: selectedGateway.gatewayId,
+          previousPowerByDeviceId,
         });
 
         const nextAreas = [

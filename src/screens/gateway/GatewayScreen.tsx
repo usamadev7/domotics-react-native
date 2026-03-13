@@ -60,9 +60,15 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
     setSyncingGatewayId(gateway.id);
     try {
       await setSelectedGatewayId(gateway.id);
+      const previousPowerByDeviceId = Object.fromEntries(
+        devices
+          .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
+          .map((d) => [String(d.deviceId), !!d.isOn])
+      );
       const synced = await syncHuaweiGatewayAreasAndBulbs({
         localGatewayId: gateway.id,
         hostId: gateway.gatewayId,
+        previousPowerByDeviceId,
       });
 
       const nextAreas = [...areas.filter((a) => a.gatewayId !== gateway.id), ...synced.areas];
