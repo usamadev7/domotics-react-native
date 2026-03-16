@@ -32,6 +32,7 @@ type DeviceContextType = {
   setDevicePower: (id: string, isOn: boolean) => Promise<void>;
   setDevicesData: (list: Device[]) => Promise<void>;
   getDevicesByAreaId: (areaId: string) => Device[];
+  getDeviceById: (id: string) => Device | undefined;
 };
 
 const DEVICES_STORAGE_KEY = 'domotics_devices';
@@ -152,6 +153,11 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
     [devices]
   );
 
+  const getDeviceById = useCallback(
+    (id: string) => devices.find((d) => d.id === id),
+    [devices]
+  );
+
   const setDevicePower = useCallback(
     async (id: string, isOn: boolean) => {
       await updateDevices((prev) => prev.map((d) => (d.id === id ? { ...d, isOn } : d)));
@@ -174,6 +180,7 @@ export const DeviceProvider = ({ children }: { children: ReactNode }) => {
     setDevicePower,
     setDevicesData,
     getDevicesByAreaId,
+    getDeviceById,
   };
 
   return <DeviceContext.Provider value={value}>{children}</DeviceContext.Provider>;

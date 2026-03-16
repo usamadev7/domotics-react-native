@@ -9,6 +9,7 @@ import { RootStackParamList, TabParamList } from '../../navigation/types';
 import { useGateways } from '../../contexts/GatewayContext';
 import { useScenes } from '../../contexts/SceneContext';
 import { useDevices } from '../../contexts/DeviceContext';
+import { getStoredHuaweiCredentials, runSceneWithHuaweiSync } from '../../services/huaweiSmartApi';
 
 type ModeScreenProps = {
   navigation: CompositeNavigationProp<
@@ -31,7 +32,7 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
   const [sidebarVisible, setSidebarVisible] = useState(false);
   const { selectedGateway } = useGateways();
   const { getScenesByGatewayId } = useScenes();
-  const { setDevicePower } = useDevices();
+  const { devices, setDevicePower } = useDevices();
   const rootNav = navigation.getParent() as NativeStackNavigationProp<RootStackParamList> | undefined;
 
   const sidebarOptions = [
@@ -78,9 +79,13 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
     actions: Record<string, { power: boolean }>;
   }) => {
     try {
-      await Promise.all(
-        scene.deviceIds.map((id) => setDevicePower(id, scene.actions[id]?.power ?? false))
-      );
+      await runSceneWithHuaweiSync({
+        scene,
+        devices,
+        setDevicePower,
+        selectedGateway,
+        getCredentials: getStoredHuaweiCredentials,
+      });
       Alert.alert('Scene executed', 'Devices were updated.');
     } catch (_) {
       Alert.alert('Failed to run scene', 'Please try again.');

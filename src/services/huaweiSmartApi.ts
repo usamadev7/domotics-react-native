@@ -299,6 +299,46 @@ export async function syncHuaweiGatewayAreasAndBulbs(params: {
   return { areas: syncedAreas, devices: syncedDevices };
 }
 
+/** Run a scene: set power for each device; for Huawei bulbs also call control API and save power state. */
+export async function runSceneWithHuaweiSync(params: {
+  scene: { deviceIds: string[]; actions: Record<string, { power?: boolean }> };
+  devices: Array<{ id: string; deviceId?: string; deviceTypeId?: string }>;
+  setDevicePower: (id: string, isOn: boolean) => Promise<void>;
+  selectedGateway: { gatewayId: string } | null;
+  getCredentials: () => Promise<{ userName: string } | null>;
+}): Promise<void> {
+  const { scene, devices, setDevicePower, selectedGateway, getCredentials } = params;
+  const deviceMap = new Map(devices.map((d) => [d.id, d]));
+
+  for (const deviceRecordId of scene.deviceIds) {
+    const device = deviceMap.get(deviceRecordId);
+    const power = scene.actions[deviceRecordId]?.power ?? false;
+    if (!device) {
+      await setDevicePower(deviceRecordId, power);
+      continue;
+    }
+    const isBulb = device.deviceTypeId === 'light';
+    const eleId = device.deviceId;
+    if (isBulb && eleId && selectedGateway) {
+      const creds = await getCredentials();
+      if (creds?.userName) {
+        try {
+          await controlHuaweiBulb({
+            hostId: selectedGateway.gatewayId,
+            eleId,
+            userName: creds.userName,
+            turnOn: power,
+          });
+          await savePowerState(eleId, power);
+        } catch (e) {
+          console.warn('[runScene] Huawei control failed for', eleId, e);
+        }
+      }
+    }
+    await setDevicePower(deviceRecordId, power);
+  }
+}
+
 export async function registerHuaweiUser(_params: {
   userName: string;
   userPwd: string;

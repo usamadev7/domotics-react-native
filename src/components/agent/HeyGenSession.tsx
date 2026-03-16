@@ -17,6 +17,14 @@ import { AgentGender } from '../../constants/heygen';
 import { Device, useDevices } from '../../contexts/DeviceContext';
 import { Area, useAreas } from '../../contexts/AreaContext';
 import { Gateway, useGateways } from '../../contexts/GatewayContext';
+import { useScenes } from '../../contexts/SceneContext';
+import type { Scene } from '../../contexts/SceneContext';
+import {
+  controlHuaweiBulb,
+  getStoredHuaweiCredentials,
+  runSceneWithHuaweiSync,
+  savePowerState,
+} from '../../services/huaweiSmartApi';
 import VoiceControls from './VoiceControls';
 import VoiceAnimation from './VoiceAnimation';
 import DebugLogPanel from './DebugLogPanel';
@@ -46,8 +54,10 @@ const findTargetDevice = (devices: Device[], transcript: string): Device | null 
     const name = normalizeText(d.name);
     if (!name) continue;
     let score = 0;
+    // Full name match (e.g. "df light", "main light", "my light")
     if (text.includes(name)) score += 10;
-    for (const token of name.split(' ')) {
+    // Each word in device name that appears in transcript
+    for (const token of name.split(/\s+/)) {
       if (token.length < 2) continue;
       if (text.includes(token)) score += 1;
     }
@@ -111,6 +121,44 @@ const isHomeInfoQuery = (value: string): boolean => {
     'in this gateway',
   ];
   return cues.some((c) => text.includes(c));
+};
+
+const isSceneListQuery = (value: string): boolean => {
+  const text = normalizeText(value);
+  return (
+    /scenes?|modes?/.test(text) &&
+    (/\b(which|what|list|show|do i have|are there)\b/.test(text) || text.includes('what scenes'))
+  );
+};
+
+const isSceneRunQuery = (value: string): boolean => {
+  const text = normalizeText(value);
+  const runCues = [
+    'run scene', 'activate scene', 'start scene', 'run mode', 'activate mode',
+    'run the', 'activate the', 'turn on scene',
+    'can you run', 'please run', 'hey ai run', 'run the', 'execute scene',
+  ];
+  return runCues.some((c) => text.includes(c)) ||
+    (text.includes('scene') && (text.includes('run') || text.includes('activate') || text.includes('start') || text.includes('execute')));
+};
+
+const findTargetScene = (scenes: Scene[], transcript: string): Scene | null => {
+  const text = normalizeText(transcript);
+  let best: { score: number; scene: Scene } | null = null;
+  for (const s of scenes) {
+    const name = normalizeText(s.name);
+    if (!name) continue;
+    let score = 0;
+    if (text.includes(name)) score += 10;
+    for (const token of name.split(' ')) {
+      if (token.length < 2) continue;
+      if (text.includes(token)) score += 1;
+    }
+    if (score > 0 && (!best || score > best.score)) {
+      best = { score, scene: s };
+    }
+  }
+  return best?.scene ?? null;
 };
 
 function AvatarRoomContent({
@@ -353,6 +401,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   const { devices, setDevicePower } = useDevices();
   const { areas } = useAreas();
   const { gateways, selectedGateway } = useGateways();
+  const { scenes, getScenesByGatewayId } = useScenes();
   const [debugLines, setDebugLines] = useState<string[]>([]);
   const [showDebug, setShowDebug] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
@@ -363,6 +412,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   const areasRef = useRef<Area[]>(areas);
   const gatewaysRef = useRef<Gateway[]>(gateways);
   const selectedGatewayRef = useRef<Gateway | null>(selectedGateway);
+  const scenesRef = useRef<Scene[]>(scenes);
   const lastHandledRef = useRef<{ text: string; ts: number }>({ text: '', ts: 0 });
   const speakRef = useRef<(text: string) => Promise<void>>(async () => {});
   const interruptRef = useRef<() => Promise<void>>(async () => {});
@@ -383,10 +433,68 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   useEffect(() => {
     selectedGatewayRef.current = selectedGateway;
   }, [selectedGateway]);
+  useEffect(() => {
+    scenesRef.current = scenes;
+  }, [scenes]);
 
   const handleTranscript = useCallback(
     async (event: TranscriptEvent) => {
       if (event.source === 'avatar') return;
+      const normalizedText = normalizeText(event.text);
+
+      // --- Scene list: "which scenes", "what scenes do I have", "list scenes" ---
+      if (isSceneListQuery(event.text)) {
+        const gw = selectedGatewayRef.current;
+        const sceneList = gw ? getScenesByGatewayId(gw.id) : [];
+        if (sceneList.length === 0) {
+          await interruptRef.current();
+          await speakRef.current(
+            gw
+              ? `You have no scenes for ${gw.name} yet. Create one in the Mode tab.`
+              : 'Select a gateway first to see its scenes.'
+          );
+          return;
+        }
+        await interruptRef.current();
+        await speakRef.current(
+          `You have ${sceneList.length} scene${sceneList.length === 1 ? '' : 's'}: ${sceneList.map((s) => s.name).join(', ')}.`
+        );
+        return;
+      }
+
+      // --- Scene run: "run scene X", "activate Good Morning" ---
+      if (isSceneRunQuery(event.text)) {
+        const gw = selectedGatewayRef.current;
+        const allScenes = gw ? getScenesByGatewayId(gw.id) : [];
+        const target = findTargetScene(allScenes, event.text);
+        if (!target) {
+          await interruptRef.current();
+          await speakRef.current(
+            allScenes.length === 0
+              ? 'You have no scenes yet. Create one in the Mode tab.'
+              : `I couldn't find that scene. Your scenes are: ${allScenes.map((s) => s.name).join(', ')}.`
+          );
+          return;
+        }
+        try {
+          await runSceneWithHuaweiSync({
+            scene: target,
+            devices: devicesRef.current,
+            setDevicePower,
+            selectedGateway: gw,
+            getCredentials: getStoredHuaweiCredentials,
+          });
+          addDebugLine(`[agent-action] ran scene: ${target.name}`);
+          await interruptRef.current();
+          await speakRef.current(`Done. I ran the scene "${target.name}".`);
+        } catch (e) {
+          addDebugLine(`[agent-action] run scene failed: ${e}`);
+          await interruptRef.current();
+          await speakRef.current('Failed to run that scene. Please try again.');
+        }
+        return;
+      }
+
       const intent = detectPowerIntent(event.text);
       if (intent === null) {
         if (!isHomeInfoQuery(event.text)) return;
@@ -544,13 +652,85 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
       }
 
       const now = Date.now();
-      const normalized = normalizeText(event.text);
-      if (lastHandledRef.current.text === normalized && now - lastHandledRef.current.ts < 2500) {
+      if (lastHandledRef.current.text === normalizedText && now - lastHandledRef.current.ts < 2500) {
         return;
       }
-      lastHandledRef.current = { text: normalized, ts: now };
+      lastHandledRef.current = { text: normalizedText, ts: now };
 
-      const target = findTargetDevice(devicesRef.current, event.text);
+      const targetAreaMentioned = findTargetArea(areasRef.current, event.text);
+
+      // --- Single device (optionally in a room): "turn on DF light in kitchen", "turn off main light" ---
+      // If user says "in [room]", look for the device only in that room so "DF light in kitchen" picks the right one.
+      const candidateDevicesForDevice = targetAreaMentioned
+        ? devicesRef.current.filter((d) => d.areaId === targetAreaMentioned.id)
+        : devicesRef.current;
+      let target = findTargetDevice(candidateDevicesForDevice, event.text);
+
+      if (target) {
+        const gw = selectedGatewayRef.current;
+        if (target.deviceId && gw) {
+          const creds = await getStoredHuaweiCredentials();
+          if (creds?.userName) {
+            try {
+              await controlHuaweiBulb({
+                hostId: gw.gatewayId,
+                eleId: target.deviceId,
+                userName: creds.userName,
+                turnOn: intent,
+              });
+              await savePowerState(target.deviceId, intent);
+            } catch (e) {
+              console.warn('[agent] Huawei control failed for', target.name, e);
+            }
+          }
+        }
+        await setDevicePower(target.id, intent);
+        addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${target.name}`);
+        await interruptRef.current();
+        await speakRef.current(`Okay, turning ${intent ? 'on' : 'off'} ${target.name}.`);
+        return;
+      }
+
+      // --- Room-level lights: "turn on kitchen lights", "turn off the lights in living room" ---
+      const wantsRoomLights =
+        (normalizedText.includes('light') || normalizedText.includes('lights')) && !!targetAreaMentioned;
+      if (intent !== null && wantsRoomLights && targetAreaMentioned) {
+        const areaBulbs = devicesRef.current.filter(
+          (d) => d.areaId === targetAreaMentioned.id && d.deviceTypeId === 'light'
+        );
+        if (areaBulbs.length === 0) {
+          await interruptRef.current();
+          await speakRef.current(`There are no lights in ${targetAreaMentioned.name}.`);
+          return;
+        }
+        const gw = selectedGatewayRef.current;
+        const creds = gw ? await getStoredHuaweiCredentials() : null;
+        for (const d of areaBulbs) {
+          if (d.deviceId && creds?.userName) {
+            try {
+              await controlHuaweiBulb({
+                hostId: gw!.gatewayId,
+                eleId: d.deviceId,
+                userName: creds.userName,
+                turnOn: intent,
+              });
+              await savePowerState(d.deviceId, intent);
+            } catch (e) {
+              console.warn('[agent] Huawei control failed for', d.name, e);
+            }
+          }
+          await setDevicePower(d.id, intent);
+        }
+        addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${areaBulbs.length} lights in ${targetAreaMentioned.name}`);
+        await interruptRef.current();
+        await speakRef.current(
+          `Done. Turned ${intent ? 'on' : 'off'} ${areaBulbs.length} light${areaBulbs.length === 1 ? '' : 's'} in ${targetAreaMentioned.name}.`
+        );
+        return;
+      }
+
+      // --- Fallback: single device by name (no room), e.g. "turn off main light" when only one "main light" ---
+      target = findTargetDevice(devicesRef.current, event.text);
       if (!target) {
         addDebugLine(`[agent-action] no target device found for: "${event.text}"`);
         await interruptRef.current();
@@ -558,12 +738,29 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
         return;
       }
 
+      const gw = selectedGatewayRef.current;
+      if (target.deviceId && gw) {
+        const creds = await getStoredHuaweiCredentials();
+        if (creds?.userName) {
+          try {
+            await controlHuaweiBulb({
+              hostId: gw.gatewayId,
+              eleId: target.deviceId,
+              userName: creds.userName,
+              turnOn: intent,
+            });
+            await savePowerState(target.deviceId, intent);
+          } catch (e) {
+            console.warn('[agent] Huawei control failed for', target.name, e);
+          }
+        }
+      }
       await setDevicePower(target.id, intent);
       addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${target.name}`);
       await interruptRef.current();
       await speakRef.current(`Okay, turning ${intent ? 'on' : 'off'} ${target.name}.`);
     },
-    [setDevicePower, addDebugLine],
+    [setDevicePower, addDebugLine, getScenesByGatewayId],
   );
 
   const heyGenStream = useHeyGenStream(undefined, undefined, addDebugLine, handleTranscript);
