@@ -25,6 +25,12 @@ import {
   runSceneWithHuaweiSync,
   savePowerState,
 } from '../../services/huaweiSmartApi';
+import {
+  getSmartHomeIntent,
+  isOpenAIConfigured,
+  type SmartHomeContext,
+  type SmartHomeIntent,
+} from '../../services/openaiSmartHome';
 import VoiceControls from './VoiceControls';
 import VoiceAnimation from './VoiceAnimation';
 import DebugLogPanel from './DebugLogPanel';
@@ -160,6 +166,31 @@ const findTargetScene = (scenes: Scene[], transcript: string): Scene | null => {
   }
   return best?.scene ?? null;
 };
+
+const findDeviceByNameAndRoom = (
+  devices: Device[],
+  areas: Area[],
+  deviceName: string,
+  roomName?: string
+): Device | null => {
+  const wantName = normalizeText(deviceName);
+  const wantRoom = roomName ? normalizeText(roomName) : null;
+  let candidates = devices.filter((d) => {
+    const n = normalizeText(d.name);
+    return n === wantName || n.includes(wantName) || wantName.includes(n);
+  });
+  if (wantRoom && candidates.length > 1) {
+    const areaId = areas.find((a) => normalizeText(a.name) === wantRoom || normalizeText(a.name).includes(wantRoom))?.id;
+    if (areaId) candidates = candidates.filter((d) => d.areaId === areaId);
+  }
+  return candidates[0] ?? null;
+};
+
+const findAreaByName = (areas: Area[], roomName: string): Area | null =>
+  areas.find((a) => normalizeText(a.name) === normalizeText(roomName) || normalizeText(a.name).includes(normalizeText(roomName))) ?? null;
+
+const findSceneByName = (scenes: Scene[], sceneName: string): Scene | null =>
+  scenes.find((s) => normalizeText(s.name) === normalizeText(sceneName) || normalizeText(s.name).includes(normalizeText(sceneName))) ?? null;
 
 function AvatarRoomContent({
   gender,
@@ -441,6 +472,81 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
     async (event: TranscriptEvent) => {
       if (event.source === 'avatar') return;
       const normalizedText = normalizeText(event.text);
+
+      // --- Optional OpenAI path: when key is set, send transcript + context to OpenAI, execute intent, avatar speaks reply ---
+      if (isOpenAIConfigured()) {
+        const gw = selectedGatewayRef.current;
+        const allAreas = areasRef.current;
+        const allDevices = devicesRef.current;
+        const allScenes = gw ? getScenesByGatewayId(gw.id) : [];
+        const areaById = new Map(allAreas.map((a) => [a.id, a]));
+
+        const context: SmartHomeContext = {
+          gatewayName: gw?.name ?? 'Unknown',
+          areas: allAreas.map((a) => ({ id: a.id, name: a.name })),
+          devices: allDevices.map((d) => ({
+            id: d.id,
+            name: d.name,
+            areaId: d.areaId,
+            areaName: areaById.get(d.areaId)?.name ?? '',
+            deviceTypeId: d.deviceTypeId ?? 'light',
+          })),
+          scenes: allScenes.map((s) => ({ id: s.id, name: s.name })),
+        };
+
+        const intent = await getSmartHomeIntent(event.text, context);
+        if (intent) {
+          try {
+            if (intent.intent === 'device_power') {
+              const device = findDeviceByNameAndRoom(allDevices, allAreas, intent.deviceName, intent.room);
+              if (device) {
+                if (device.deviceId && gw) {
+                  const creds = await getStoredHuaweiCredentials();
+                  if (creds?.userName) {
+                    await controlHuaweiBulb({ hostId: gw.gatewayId, eleId: device.deviceId, userName: creds.userName, turnOn: intent.on });
+                    await savePowerState(device.deviceId, intent.on);
+                  }
+                }
+                await setDevicePower(device.id, intent.on);
+              }
+            } else if (intent.intent === 'room_lights') {
+              const area = findAreaByName(allAreas, intent.room);
+              if (area) {
+                const bulbs = allDevices.filter((d) => d.areaId === area.id && (d.deviceTypeId === 'light'));
+                const creds = gw ? await getStoredHuaweiCredentials() : null;
+                for (const d of bulbs) {
+                  if (d.deviceId && creds?.userName && gw) {
+                    await controlHuaweiBulb({ hostId: gw.gatewayId, eleId: d.deviceId, userName: creds.userName, turnOn: intent.on });
+                    await savePowerState(d.deviceId, intent.on);
+                  }
+                  await setDevicePower(d.id, intent.on);
+                }
+              }
+            } else if (intent.intent === 'run_scene') {
+              const scene = findSceneByName(allScenes, intent.sceneName);
+              if (scene && gw) {
+                await runSceneWithHuaweiSync({
+                  scene,
+                  devices: allDevices,
+                  setDevicePower,
+                  selectedGateway: gw,
+                  getCredentials: getStoredHuaweiCredentials,
+                });
+              }
+            }
+            // list_scenes, list_devices, list_areas, chat: no execution, just speak reply
+            addDebugLine(`[OpenAI] ${intent.intent} -> ${intent.reply.slice(0, 40)}...`);
+            await interruptRef.current();
+            await speakRef.current(intent.reply);
+            return;
+          } catch (e) {
+            addDebugLine(`[OpenAI] execute failed: ${e}`);
+            await interruptRef.current();
+            await speakRef.current('Something went wrong. Please try again.');
+            return;
+          }
+        }
+      }
 
       // --- Scene list: "which scenes", "what scenes do I have", "list scenes" ---
       if (isSceneListQuery(event.text)) {
