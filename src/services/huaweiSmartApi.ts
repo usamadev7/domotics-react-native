@@ -80,6 +80,11 @@ async function request<T>(path: string, params: Record<string, string>): Promise
     throw new Error(`Huawei API ${path} returned non-JSON body: ${raw || '<empty>'}`);
   }
 
+  // DEBUG — logs every API response so we can see raw fields in Metro terminal
+  if (path === '/getDeviceList') {
+    console.log(`[HuaweiAPI RAW] ${path}:`, raw.slice(0, 800));
+  }
+
   if (parsed.code < 0) {
     throw new Error(parsed.msg || `Huawei API ${path} returned code ${parsed.code}`);
   }
@@ -109,7 +114,22 @@ export async function getHuaweiAreaList(hostId: string): Promise<HuaweiArea[]> {
 
 export async function getHuaweiDeviceList(hostId: string): Promise<HuaweiDevice[]> {
   const data = await request<HuaweiDevice[]>('/getDeviceList', { hostId });
-  return Array.isArray(data) ? data : [];
+  const list = Array.isArray(data) ? data : [];
+
+  // DEBUG — remove once status behaviour is confirmed
+  const bulbs = list.filter((d) => Number(d.eleType) === 2);
+  console.log(
+    `[HuaweiAPI] getDeviceList hostId=${hostId} → ${list.length} devices, ${bulbs.length} bulbs`
+  );
+  const sample = bulbs.slice(0, 5).map((d) => ({
+    name: d.eleName,
+    eleId: d.eleId,
+    eleStatus: d.eleStatus,
+    hasStatus: 'eleStatus' in d,
+  }));
+  console.log('[HuaweiAPI] eleStatus sample (first 5 bulbs):', JSON.stringify(sample));
+
+  return list;
 }
 
 export async function controlHuaweiBulb(params: {
@@ -153,9 +173,14 @@ export async function savePowerState(eleId: string, isOn: boolean): Promise<void
 export async function loadAllPowerStates(): Promise<Record<string, boolean>> {
   const { storage } = await import('../utils/storage');
   const raw = await storage.getItem(POWER_STATE_KEY);
-  if (!raw) return {};
+  if (!raw) {
+    console.log('[PowerState] store is empty (no toggles saved yet)');
+    return {};
+  }
   try {
-    return JSON.parse(raw) as Record<string, boolean>;
+    const parsed = JSON.parse(raw) as Record<string, boolean>;
+    console.log('[PowerState] loaded:', JSON.stringify(parsed));
+    return parsed;
   } catch {
     return {};
   }
@@ -262,6 +287,14 @@ export async function syncHuaweiGatewayAreasAndBulbs(params: {
         ),
     });
   });
+
+  // DEBUG — remove once status behaviour is confirmed
+  console.log(
+    `[HuaweiSync] ${syncedDevices.length} bulbs synced. isOn values:`,
+    JSON.stringify(
+      syncedDevices.map((d) => ({ name: d.name, id: d.deviceId, isOn: d.isOn }))
+    )
+  );
 
   return { areas: syncedAreas, devices: syncedDevices };
 }
