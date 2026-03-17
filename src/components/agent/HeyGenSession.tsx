@@ -308,6 +308,11 @@ export function AvatarRoomContent({
           : lower.includes('avatar')
             ? 'avatar'
             : 'event';
+        // Only forward actual transcription events so we don't run the handler multiple times per utterance
+        // (e.g. LiveAvatar may send user.transcription multiple times or other user.* events with text).
+        const isUserTranscription = source === 'user' && lower.includes('transcription');
+        const isAvatarTranscription = source === 'avatar' && lower.includes('transcription');
+        if (!isUserTranscription && !isAvatarTranscription) return;
         debugLog(`[LIVEKIT_EVT] ${source} type=${rawType} text="${text.trim()}"`);
         onTranscriptEvent({
           source,

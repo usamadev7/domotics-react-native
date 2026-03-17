@@ -2,7 +2,7 @@
  * Shared smart-home voice transcript handler for HeyGen and LiveAvatar sessions.
  * Used by HeyGenSession and LiveAvatarSession so both get the same device/scene/OpenAI logic.
  */
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 import type { TranscriptEvent } from './useHeyGenStream';
 import type { Device } from '../contexts/DeviceContext';
@@ -167,6 +167,8 @@ export interface AvatarSmartHomeDeps {
   getSmartHomeIntent: (text: string, context: SmartHomeContext) => Promise<{ intent: string; reply: string; deviceName?: string; room?: string; sceneName?: string; on?: boolean } | null>;
 }
 
+const DEDUPE_MS = 5000;
+
 export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event: TranscriptEvent) => Promise<void> {
   const {
     speakRef,
@@ -188,10 +190,23 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
     getSmartHomeIntent,
   } = deps;
 
+  const isHandlingRef = useRef(false);
+
   return useCallback(
     async (event: TranscriptEvent) => {
       if (event.source === 'avatar') return;
+      if (isHandlingRef.current) return;
       const normalizedText = normalizeText(event.text);
+
+      const last = lastHandledRef.current;
+      const now = Date.now();
+      const sameText = last.text === normalizedText && now - last.ts < DEDUPE_MS;
+      const lastIsPrefix = last.text.length > 0 && normalizedText.startsWith(last.text) && now - last.ts < DEDUPE_MS;
+      const thisIsPrefix = normalizedText.length > 0 && last.text.startsWith(normalizedText) && now - last.ts < DEDUPE_MS;
+      if (sameText || lastIsPrefix || thisIsPrefix) return;
+
+      isHandlingRef.current = true;
+      try {
 
       if (isOpenAIConfigured()) {
         const gw = selectedGatewayRef.current;
@@ -576,6 +591,9 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
       addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${target.name}`);
       await interruptRef.current();
       await speakRef.current(`Okay, turning ${intent ? 'on' : 'off'} ${target.name}.`);
+      } finally {
+        isHandlingRef.current = false;
+      }
     },
     [
       setDevicePower,
