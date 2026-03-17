@@ -5,7 +5,12 @@
  * plus a reply for the avatar to speak.
  */
 
-const OPENAI_API_KEY = process.env.EXPO_PUBLIC_OPENAI_API_KEY?.trim() || '';
+const RAW_KEY = process.env.EXPO_PUBLIC_OPENAI_API_KEY?.trim() || '';
+// Treat placeholder as "not configured" so we don't call the API until user adds a real key
+const OPENAI_API_KEY =
+  RAW_KEY && RAW_KEY !== 'sk-your_openai_key_here' && !RAW_KEY.startsWith('sk-your_')
+    ? RAW_KEY
+    : '';
 const OPENAI_API_URL = 'https://api.openai.com/v1/chat/completions';
 
 export type SmartHomeContext = {
