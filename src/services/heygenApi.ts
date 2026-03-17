@@ -17,6 +17,37 @@ export interface NewSessionResponse {
   };
 }
 
+export interface StreamingAvatarItem {
+  avatar_id: string;
+  pose_name?: string;
+  is_public?: boolean;
+  status?: string;
+  normal_preview?: string;
+}
+
+export interface StreamingAvatarListResponse {
+  code: number;
+  data: StreamingAvatarItem[];
+  message?: string;
+}
+
+/** List streaming (interactive) avatars for your account. Use these avatar_id values in .env. */
+export async function listStreamingAvatars(apiKey: string): Promise<StreamingAvatarItem[]> {
+  const res = await fetch(`${API_BASE}/streaming/avatar.list`, {
+    method: 'GET',
+    headers: { 'X-Api-Key': apiKey },
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Failed to list avatars: ${res.status} ${text}`);
+  }
+
+  const json = (await res.json()) as StreamingAvatarListResponse;
+  const list = Array.isArray(json.data) ? json.data : [];
+  return list;
+}
+
 export async function createSessionToken(apiKey: string): Promise<string> {
   const res = await fetch(`${API_BASE}/streaming.create_token`, {
     method: 'POST',
@@ -35,10 +66,21 @@ export async function createSessionToken(apiKey: string): Promise<string> {
   return json.data.token;
 }
 
+/** Default system prompt so the avatar does not answer from its own knowledge; app sends all replies via repeat tasks. */
+export const HEYGEN_APP_ONLY_PROMPT =
+  'You are a voice-only assistant. Do not answer from your own knowledge. Only say exactly what the application sends you to say. Do not refuse or add extra commentary.';
+
 export async function createStreamingSession(
   sessionToken: string,
   avatarId: string,
-  options?: { voiceId?: string; openingText?: string },
+  options?: {
+    voiceId?: string;
+    openingText?: string;
+    /** System prompt for the avatar LLM (reduces default/training responses). Use HEYGEN_APP_ONLY_PROMPT to only speak app text. */
+    knowledgeBase?: string;
+    /** Knowledge base ID from labs.heygen.com or /v1/streaming/knowledge_base/list (v2 only). */
+    knowledgeBaseId?: string;
+  },
 ): Promise<NewSessionResponse['data']> {
   const body: Record<string, unknown> = {
     quality: 'high',
@@ -50,6 +92,13 @@ export async function createStreamingSession(
 
   if (options?.voiceId) {
     body.voice = { voice_id: options.voiceId, rate: 1.0 };
+  }
+
+  if (options?.knowledgeBase !== undefined) {
+    body.knowledge_base = options.knowledgeBase;
+  }
+  if (options?.knowledgeBaseId) {
+    body.knowledge_base_id = options.knowledgeBaseId;
   }
 
   const res = await fetch(`${API_BASE}/streaming.new`, {

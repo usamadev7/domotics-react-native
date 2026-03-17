@@ -6,6 +6,7 @@ import { PIPECAT_SCHEMA } from '../constants/pipecatSchema';
 import {
   createSessionToken,
   createStreamingSession,
+  HEYGEN_APP_ONLY_PROMPT,
   startStreaming,
   stopStreaming,
   getStreamingChatWsUrl,
@@ -170,9 +171,10 @@ export const useHeyGenStream = (
       const sessionToken = await createSessionToken(HEYGEN_CONFIG.API_KEY);
       debug('[heygen] got session token');
 
-      // Step 2: Create streaming session
+      // Step 2: Create streaming session (knowledgeBase reduces avatar's own "training" replies)
       const sessionData = await createStreamingSession(sessionToken, avatarId, {
         openingText: 'Hello, how can I help you?',
+        knowledgeBase: HEYGEN_APP_ONLY_PROMPT,
       });
       debug(`[heygen] streaming.new ok session_id=${sessionData.session_id}`);
       debug(

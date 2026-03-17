@@ -497,9 +497,21 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
         const intent = await getSmartHomeIntent(event.text, context);
         if (intent) {
           try {
+            let replyToSpeak = intent.reply;
+
             if (intent.intent === 'device_power') {
               const device = findDeviceByNameAndRoom(allDevices, allAreas, intent.deviceName, intent.room);
-              if (device) {
+              if (!device) {
+                const roomList = allAreas.map((a) => a.name).join(', ');
+                const lightList = allDevices.filter((d) => d.deviceTypeId === 'light').map((d) => d.name).slice(0, 6).join(', ');
+                if (intent.room && !allAreas.some((a) => normalizeText(a.name) === normalizeText(intent.room!))) {
+                  replyToSpeak = `You don't have a room called "${intent.room}". Your rooms are: ${roomList}.`;
+                } else {
+                  replyToSpeak = lightList
+                    ? `I couldn't find a light called "${intent.deviceName}". Your lights include: ${lightList}.`
+                    : `I couldn't find a light called "${intent.deviceName}". Your rooms are: ${roomList}.`;
+                }
+              } else {
                 if (device.deviceId && gw) {
                   const creds = await getStoredHuaweiCredentials();
                   if (creds?.userName) {
@@ -508,23 +520,36 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
                   }
                 }
                 await setDevicePower(device.id, intent.on);
+                replyToSpeak = `Done. Turned ${intent.on ? 'on' : 'off'} ${device.name}.`;
               }
             } else if (intent.intent === 'room_lights') {
               const area = findAreaByName(allAreas, intent.room);
-              if (area) {
+              if (!area) {
+                replyToSpeak = `You don't have a room called "${intent.room}" in this gateway. Your rooms are: ${allAreas.map((a) => a.name).join(', ')}.`;
+              } else {
                 const bulbs = allDevices.filter((d) => d.areaId === area.id && (d.deviceTypeId === 'light'));
-                const creds = gw ? await getStoredHuaweiCredentials() : null;
-                for (const d of bulbs) {
-                  if (d.deviceId && creds?.userName && gw) {
-                    await controlHuaweiBulb({ hostId: gw.gatewayId, eleId: d.deviceId, userName: creds.userName, turnOn: intent.on });
-                    await savePowerState(d.deviceId, intent.on);
+                if (bulbs.length === 0) {
+                  replyToSpeak = `There are no lights in ${area.name}.`;
+                } else {
+                  const creds = gw ? await getStoredHuaweiCredentials() : null;
+                  for (const d of bulbs) {
+                    if (d.deviceId && creds?.userName && gw) {
+                      await controlHuaweiBulb({ hostId: gw.gatewayId, eleId: d.deviceId, userName: creds.userName, turnOn: intent.on });
+                      await savePowerState(d.deviceId, intent.on);
+                    }
+                    await setDevicePower(d.id, intent.on);
                   }
-                  await setDevicePower(d.id, intent.on);
+                  const names = bulbs.map((b) => b.name).join(bulbs.length === 2 ? ' and ' : ', ');
+                  replyToSpeak = `Done. Turned ${intent.on ? 'on' : 'off'} ${bulbs.length} light${bulbs.length === 1 ? '' : 's'} in ${area.name}: ${names}.`;
                 }
               }
             } else if (intent.intent === 'run_scene') {
               const scene = findSceneByName(allScenes, intent.sceneName);
-              if (scene && gw) {
+              if (!scene) {
+                replyToSpeak = allScenes.length === 0
+                  ? 'You have no scenes yet. Create one in the Mode tab.'
+                  : `I couldn't find a scene called "${intent.sceneName}". Your scenes are: ${allScenes.map((s) => s.name).join(', ')}.`;
+              } else if (gw) {
                 await runSceneWithHuaweiSync({
                   scene,
                   devices: allDevices,
@@ -532,12 +557,13 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
                   selectedGateway: gw,
                   getCredentials: getStoredHuaweiCredentials,
                 });
+                replyToSpeak = `Done. I ran the scene "${scene.name}".`;
               }
             }
-            // list_scenes, list_devices, list_areas, chat: no execution, just speak reply
-            addDebugLine(`[OpenAI] ${intent.intent} -> ${intent.reply.slice(0, 40)}...`);
+            // list_scenes, list_devices, list_areas, chat: keep OpenAI's reply
+            addDebugLine(`[OpenAI] ${intent.intent} -> ${replyToSpeak.slice(0, 50)}...`);
             await interruptRef.current();
-            await speakRef.current(intent.reply);
+            await speakRef.current(replyToSpeak);
             return;
           } catch (e) {
             addDebugLine(`[OpenAI] execute failed: ${e}`);
@@ -829,8 +855,9 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
         }
         addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${areaBulbs.length} lights in ${targetAreaMentioned.name}`);
         await interruptRef.current();
+        const bulbNames = areaBulbs.map((b) => b.name).join(areaBulbs.length === 2 ? ' and ' : ', ');
         await speakRef.current(
-          `Done. Turned ${intent ? 'on' : 'off'} ${areaBulbs.length} light${areaBulbs.length === 1 ? '' : 's'} in ${targetAreaMentioned.name}.`
+          `Done. Turned ${intent ? 'on' : 'off'} ${areaBulbs.length} light${areaBulbs.length === 1 ? '' : 's'} in ${targetAreaMentioned.name}: ${bulbNames}.`
         );
         return;
       }
