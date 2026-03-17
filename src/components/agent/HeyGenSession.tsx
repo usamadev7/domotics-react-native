@@ -192,7 +192,7 @@ const findAreaByName = (areas: Area[], roomName: string): Area | null =>
 const findSceneByName = (scenes: Scene[], sceneName: string): Scene | null =>
   scenes.find((s) => normalizeText(s.name) === normalizeText(sceneName) || normalizeText(s.name).includes(normalizeText(sceneName))) ?? null;
 
-function AvatarRoomContent({
+export function AvatarRoomContent({
   gender,
   onClose,
   onRetry,
@@ -206,6 +206,7 @@ function AvatarRoomContent({
   isHoldingToTalk = false,
   onHoldToTalkStart,
   onHoldToTalkEnd,
+  registerRoom,
 }: {
   gender: AgentGender;
   onClose: () => void;
@@ -221,9 +222,18 @@ function AvatarRoomContent({
   isHoldingToTalk?: boolean;
   onHoldToTalkStart?: () => void;
   onHoldToTalkEnd?: () => void;
+  registerRoom?: (room: import('livekit-client').Room | null) => void;
 }) {
   const connectionState = useConnectionState();
   const room = useRoomContext();
+
+  useEffect(() => {
+    registerRoom?.(room ?? null);
+    return () => {
+      registerRoom?.(null);
+    };
+  }, [room, registerRoom]);
+
   const remoteParticipants = useRemoteParticipants();
   // Subscribe to Camera and ScreenShare (HeyGen may use either for avatar video)
   const tracks = useTracks(
