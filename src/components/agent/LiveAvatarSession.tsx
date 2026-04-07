@@ -50,7 +50,6 @@ const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({
   const [showDebug, setShowDebug] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isHoldingToTalk, setIsHoldingToTalk] = useState(false);
 
   const devicesRef = useRef<Device[]>(devices);
   const areasRef = useRef<Area[]>(areas);
@@ -208,9 +207,6 @@ const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({
             pcmLevel={0}
             useWebSocketVoice={false}
             onTranscriptEvent={handleTranscript}
-            isHoldingToTalk={isHoldingToTalk}
-            onHoldToTalkStart={() => setIsHoldingToTalk(true)}
-            onHoldToTalkEnd={() => setIsHoldingToTalk(false)}
             registerRoom={liveAvatar.registerRoom}
           />
           <View className="py-3 flex-row justify-center">
