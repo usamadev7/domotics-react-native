@@ -13,7 +13,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../navigation/types';
 import { storage } from '../utils/storage';
-import { colors } from '../theme';
+import { colors, Shadows } from '../theme';
 import { AGENT_AVATAR_STORAGE_KEY, AGENT_AVATAR_PREVIEW_GIF } from '../constants/agentAvatar';
 
 type AvatarSettingsScreenProps = {
@@ -131,7 +131,10 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
 
                   {/* Red Checkmark on Selected Avatar - Only show on selected card */}
                   {selectedIndex === index ? (
-                    <View className="absolute top-4 right-4 w-10 h-10 bg-red-800 rounded-full justify-center items-center shadow-lg z-10">
+                    <View
+                      className="absolute top-4 right-4 w-10 h-10 bg-red-800 rounded-full justify-center items-center z-10"
+                      style={Shadows.sm}
+                    >
                       <Ionicons name="checkmark" size={24} color="#FFFFFF" />
                     </View>
                   ) : null}

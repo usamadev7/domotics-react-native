@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Modal as RNModal, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Shadows } from '../../theme';
 
 interface ModalProps {
   visible: boolean;
@@ -59,7 +60,8 @@ const Modal: React.FC<ModalProps> = ({
         onPress={onClose}
       >
         <Pressable
-          className="bg-white rounded-3xl w-full max-w-md shadow-2xl"
+          className="bg-white rounded-3xl w-full max-w-md"
+          style={Shadows.lifted}
           onPress={(e) => e.stopPropagation()}
         >
           {(title || showCloseButton) && (

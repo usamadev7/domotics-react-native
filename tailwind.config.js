@@ -15,9 +15,6 @@ module.exports = {
         '2xl': '16px',
         '3xl': '20px',
       },
-      boxShadow: {
-        card: '0 4px 24px -4px rgba(15, 23, 42, 0.08)',
-      },
     },
   },
   plugins: [],
