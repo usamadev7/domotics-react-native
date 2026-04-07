@@ -32,9 +32,16 @@ import { useAvatarSmartHomeTranscript } from '../../hooks/useAvatarSmartHomeHand
 interface LiveAvatarSessionProps {
   gender: AgentGender;
   onClose: () => void;
+  welcomeOnConnect?: boolean;
+  welcomeMessage?: string;
 }
 
-const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({ gender, onClose }) => {
+const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({
+  gender,
+  onClose,
+  welcomeOnConnect = false,
+  welcomeMessage,
+}) => {
   const { devices, setDevicePower } = useDevices();
   const { areas } = useAreas();
   const { gateways, selectedGateway } = useGateways();
@@ -53,6 +60,7 @@ const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({ gender, onClose }
   const lastHandledRef = useRef<{ text: string; ts: number }>({ text: '', ts: 0 });
   const speakRef = useRef<(text: string) => Promise<void>>(async () => {});
   const interruptRef = useRef<() => Promise<void>>(async () => {});
+  const welcomeSpokenRef = useRef(false);
 
   useEffect(() => {
     devicesRef.current = devices;
@@ -101,6 +109,22 @@ const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({ gender, onClose }
     speakRef.current = liveAvatar.speakText;
     interruptRef.current = liveAvatar.interruptAvatar;
   }, [liveAvatar.speakText, liveAvatar.interruptAvatar]);
+
+  useEffect(() => {
+    if (!welcomeOnConnect || !welcomeMessage?.trim()) return;
+    if (welcomeSpokenRef.current) return;
+    if (streamStatus !== 'listening' && streamStatus !== 'connected') return;
+    welcomeSpokenRef.current = true;
+    const text = welcomeMessage.trim();
+    void (async () => {
+      try {
+        addDebugLine('[liveavatar] welcome prompt');
+        await liveAvatar.speakText(text);
+      } catch (e) {
+        addDebugLine(`[welcome] speak failed: ${e}`);
+      }
+    })();
+  }, [welcomeOnConnect, welcomeMessage, streamStatus, liveAvatar.speakText, addDebugLine]);
 
   const initializeSession = useCallback(async () => {
     setError(null);

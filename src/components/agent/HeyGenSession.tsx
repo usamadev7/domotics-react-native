@@ -38,6 +38,8 @@ import DebugLogPanel from './DebugLogPanel';
 interface HeyGenSessionProps {
   gender: AgentGender;
   onClose: () => void;
+  welcomeOnConnect?: boolean;
+  welcomeMessage?: string;
 }
 
 const normalizeText = (value: string): string =>
@@ -443,7 +445,12 @@ export function AvatarRoomContent({
   );
 }
 
-const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
+const HeyGenSession: React.FC<HeyGenSessionProps> = ({
+  gender,
+  onClose,
+  welcomeOnConnect = false,
+  welcomeMessage,
+}) => {
   const { devices, setDevicePower } = useDevices();
   const { areas } = useAreas();
   const { gateways, selectedGateway } = useGateways();
@@ -462,6 +469,7 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
   const lastHandledRef = useRef<{ text: string; ts: number }>({ text: '', ts: 0 });
   const speakRef = useRef<(text: string) => Promise<void>>(async () => {});
   const interruptRef = useRef<() => Promise<void>>(async () => {});
+  const welcomeSpokenRef = useRef(false);
 
   const addDebugLine = useCallback((line: string) => {
     setDebugLines((prev) => [...prev.slice(-98), line]);
@@ -918,6 +926,22 @@ const HeyGenSession: React.FC<HeyGenSessionProps> = ({ gender, onClose }) => {
     speakRef.current = heyGenStream.speakText;
     interruptRef.current = heyGenStream.interruptAvatar;
   }, [heyGenStream.speakText, heyGenStream.interruptAvatar]);
+
+  useEffect(() => {
+    if (!welcomeOnConnect || !welcomeMessage?.trim()) return;
+    if (welcomeSpokenRef.current) return;
+    if (streamStatus !== 'listening' && streamStatus !== 'connected') return;
+    welcomeSpokenRef.current = true;
+    const text = welcomeMessage.trim();
+    void (async () => {
+      try {
+        addDebugLine('[ui] welcome prompt');
+        await heyGenStream.speakText(text);
+      } catch (e) {
+        addDebugLine(`[welcome] speak failed: ${e}`);
+      }
+    })();
+  }, [welcomeOnConnect, welcomeMessage, streamStatus, heyGenStream.speakText, addDebugLine]);
 
   useHeyGenVoiceCapture({
     sendAudioChunk: heyGenStream.sendAudioChunk,

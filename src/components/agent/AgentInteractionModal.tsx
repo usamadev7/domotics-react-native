@@ -6,8 +6,10 @@ import LiveAvatarSession from './LiveAvatarSession';
 import { AgentGender } from '../../constants/heygen';
 import { LIVEAVATAR_CONFIG } from '../../constants/liveavatar';
 import { storage } from '../../utils/storage';
+import { AGENT_AVATAR_STORAGE_KEY } from '../../constants/agentAvatar';
 
-const AVATAR_STORAGE_KEY = 'selected_avatar';
+const DEFAULT_AGENT_WELCOME =
+  "Hi! I'm your home assistant. What would you like to do — control devices, run a scene, or ask about your home?";
 
 /** Use LiveAvatar when API key and at least one avatar ID are set (HeyGen Interactive Avatar sunsets Mar 2026). */
 const useLiveAvatar =
@@ -23,12 +25,17 @@ interface AgentInteractionModalProps {
   visible: boolean;
   onClose: () => void;
   agentName?: string;
+  /** When true, avatar speaks welcomeMessage once the stream is ready (e.g. first open after login). */
+  welcomeOnConnect?: boolean;
+  welcomeMessage?: string;
 }
 
 const AgentInteractionModal: React.FC<AgentInteractionModalProps> = ({
   visible,
   onClose,
   agentName = 'Hygiene Agent',
+  welcomeOnConnect = false,
+  welcomeMessage = DEFAULT_AGENT_WELCOME,
 }) => {
   const [selectedGender, setSelectedGender] = useState<AgentGender | null>(null);
 
@@ -39,7 +46,7 @@ const AgentInteractionModal: React.FC<AgentInteractionModalProps> = ({
     }
     const loadSavedAvatar = async () => {
       try {
-        const saved = await storage.getItem(AVATAR_STORAGE_KEY);
+        const saved = await storage.getItem(AGENT_AVATAR_STORAGE_KEY);
         setSelectedGender(parseSavedGender(saved));
       } catch {
         setSelectedGender('male');
@@ -62,9 +69,19 @@ const AgentInteractionModal: React.FC<AgentInteractionModalProps> = ({
           <Text className="text-gray-600 mt-3">Loading...</Text>
         </View>
       ) : useLiveAvatar ? (
-        <LiveAvatarSession gender={selectedGender} onClose={handleClose} />
+        <LiveAvatarSession
+          gender={selectedGender}
+          onClose={handleClose}
+          welcomeOnConnect={welcomeOnConnect}
+          welcomeMessage={welcomeOnConnect ? welcomeMessage : undefined}
+        />
       ) : (
-        <HeyGenSession gender={selectedGender} onClose={handleClose} />
+        <HeyGenSession
+          gender={selectedGender}
+          onClose={handleClose}
+          welcomeOnConnect={welcomeOnConnect}
+          welcomeMessage={welcomeOnConnect ? welcomeMessage : undefined}
+        />
       )}
     </Modal>
   );

@@ -23,6 +23,8 @@ type HomeScreenProps = {
 const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [sidebarVisible, setSidebarVisible] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+  /** First agent open after landing on Home (e.g. post-login): show welcome prompt from avatar. */
+  const [welcomeOnConnect, setWelcomeOnConnect] = useState(true);
   const [addingDemo, setAddingDemo] = useState(false);
   const { gateways, selectedGatewayId, setGatewaysData } = useGateways();
   const { areas, setAreasData } = useAreas();
@@ -114,6 +116,10 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     // Add more options here as needed
   ];
 
+  React.useEffect(() => {
+    setModalVisible(true);
+  }, []);
+
   React.useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
@@ -142,7 +148,10 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <AgentCard
           agentName="Hygiene Agent"
           helperText="Get help with your smart home hygiene tasks"
-          onInteract={() => setModalVisible(true)}
+          onInteract={() => {
+            setWelcomeOnConnect(false);
+            setModalVisible(true);
+          }}
         />
 
         <TouchableOpacity
@@ -165,8 +174,12 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
       <AgentInteractionModal
         visible={modalVisible}
-        onClose={() => setModalVisible(false)}
+        onClose={() => {
+          setModalVisible(false);
+          setWelcomeOnConnect(false);
+        }}
         agentName="Hygiene Agent"
+        welcomeOnConnect={welcomeOnConnect}
       />
     </>
   );

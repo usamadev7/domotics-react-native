@@ -12,6 +12,7 @@ import {
   getHuaweiGatewayList,
   syncHuaweiGatewayAreasAndBulbs,
 } from '../../services/huaweiSmartApi';
+import AgentGenderSelector from '../../components/agent/AgentGenderSelector';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -97,6 +98,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
         <Text style={styles.title}>Welcome Back</Text>
         <Text style={styles.subtitle}>Sign in to manage your smart home</Text>
       </View>
+
+      <AgentGenderSelector />
 
       {/* Form */}
       <View style={styles.formContainer}>

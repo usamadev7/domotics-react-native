@@ -13,6 +13,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../navigation/types';
 import { storage } from '../utils/storage';
+import { AGENT_AVATAR_STORAGE_KEY, AGENT_AVATAR_PREVIEW_GIF } from '../constants/agentAvatar';
 
 type AvatarSettingsScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AvatarSettings'>;
@@ -21,12 +22,6 @@ type AvatarSettingsScreenProps = {
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_WIDTH = SCREEN_WIDTH - 48; // Screen width minus padding
 const CARD_SPACING = 16;
-const AVATAR_STORAGE_KEY = 'selected_avatar';
-
-// Placeholder GIF URLs - Replace these with your actual animated GIF URLs
-const MALE_AGENT_GIF = 'https://cliply.co/wp-content/uploads/2020/08/442008112_GLANCING_AVATAR_3D_400px.gif';
-const FEMALE_AGENT_GIF = 'https://cliply.co/wp-content/uploads/2020/10/442010362_WINKING_AVATAR_3D_400px.gif';
-
 const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation }) => {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -35,12 +30,12 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
     {
       id: 'male',
       label: 'Male Agent',
-      gifUrl: MALE_AGENT_GIF,
+      gifUrl: AGENT_AVATAR_PREVIEW_GIF.male,
     },
     {
       id: 'female',
       label: 'Female Agent',
-      gifUrl: FEMALE_AGENT_GIF,
+      gifUrl: AGENT_AVATAR_PREVIEW_GIF.female,
     },
   ];
 
@@ -48,9 +43,9 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
   useEffect(() => {
     const loadSavedAvatar = async () => {
       try {
-        const savedAvatar = await storage.getItem(AVATAR_STORAGE_KEY);
+        const savedAvatar = await storage.getItem(AGENT_AVATAR_STORAGE_KEY);
         if (savedAvatar) {
-          const index = avatars.findIndex((avatar) => avatar.id === savedAvatar);
+          const index = avatars.findIndex(avatar => avatar.id === savedAvatar);
           if (index !== -1) {
             setSelectedIndex(index);
             // Scroll to saved avatar after a short delay to ensure layout is ready
@@ -83,7 +78,7 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
   const handleSave = async () => {
     const selectedGender = avatars[selectedIndex].id;
     try {
-      await storage.setItem(AVATAR_STORAGE_KEY, selectedGender);
+      await storage.setItem(AGENT_AVATAR_STORAGE_KEY, selectedGender);
       console.log('Gender selected and saved:', selectedGender);
       navigation.goBack();
     } catch (error) {
@@ -97,9 +92,7 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
         {/* Header */}
         <View className="mb-8">
           <Text className="text-3xl font-semibold text-gray-900 mb-2">Your Avatar</Text>
-          <Text className="text-base text-gray-600">
-            Swipe to choose your agent's avatar
-          </Text>
+          <Text className="text-base text-gray-600">Swipe to choose your agent's avatar</Text>
         </View>
 
         {/* Swipeable Cards Container */}
@@ -134,7 +127,7 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
                     style={{ width: '100%', height: '100%' }}
                     resizeMode="cover"
                   />
-                  
+
                   {/* Red Checkmark on Selected Avatar - Only show on selected card */}
                   {selectedIndex === index ? (
                     <View className="absolute top-4 right-4 w-10 h-10 bg-red-800 rounded-full justify-center items-center shadow-lg z-10">
