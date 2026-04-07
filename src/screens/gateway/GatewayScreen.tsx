@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { CompositeNavigationProp } from '@react-navigation/native';
@@ -11,6 +11,8 @@ import { useAreas } from '../../contexts/AreaContext';
 import { useDevices } from '../../contexts/DeviceContext';
 import type { Gateway } from '../../contexts/GatewayContext';
 import { loadAllPowerStates, syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
+import { colors, fontSize, fontFamily, spacing } from '../../theme';
+import { commonScreen } from '../../theme/commonScreenStyles';
 
 type GatewayScreenProps = {
   navigation: CompositeNavigationProp<
@@ -41,11 +43,11 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
     navigation.setOptions({
       headerRight: () => (
         <TouchableOpacity
-          className="mr-4 p-1"
+          style={commonScreen.headerGear}
           onPress={() => setSidebarVisible(true)}
           activeOpacity={0.7}
         >
-          <Ionicons name="settings-outline" size={24} color="#111111" />
+          <Ionicons name="settings-outline" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
       ),
     });
@@ -88,24 +90,21 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
   if (gateways.length === 0) {
     return (
       <>
-        <ScrollView className="flex-1 bg-white">
-          <View className="flex-1 justify-center items-center px-6 py-12">
-            <View className="items-center mb-8">
-              <View className="w-20 h-20 bg-gray-100 rounded-full justify-center items-center mb-4">
-                <Ionicons name="server-outline" size={40} color="#6B6B6B" />
-              </View>
-              <Text className="text-2xl font-semibold text-gray-900 mb-2">No Gateway</Text>
-              <Text className="text-base text-gray-600 text-center max-w-xs">
-                Add a gateway to start managing your smart home devices. Each gateway has its own
-                Area and Mode.
-              </Text>
+        <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollCenter}>
+          <View style={commonScreen.emptyWrap}>
+            <View style={commonScreen.emptyIcon}>
+              <Ionicons name="server-outline" size={40} color={colors.primary} />
             </View>
+            <Text style={commonScreen.emptyTitle}>No gateway yet</Text>
+            <Text style={commonScreen.emptyBody}>
+              Add a gateway to manage your smart home. Each gateway has its own areas and scenes.
+            </Text>
             <TouchableOpacity
               onPress={handleAddGateway}
-              className="bg-red-800 h-14 rounded-xl justify-center items-center px-6 w-full max-w-xs"
-              activeOpacity={0.8}
+              style={[commonScreen.primaryCta, commonScreen.primaryCtaWide]}
+              activeOpacity={0.88}
             >
-              <Text className="text-base font-semibold text-white">Add Gateway</Text>
+              <Text style={commonScreen.primaryCtaText}>Add gateway</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -120,10 +119,10 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
 
   return (
     <>
-      <ScrollView className="flex-1 bg-white" contentContainerStyle={{ padding: 24 }}>
-        <Text className="text-lg font-semibold text-gray-900 mb-1">Select gateway</Text>
-        <Text className="text-sm text-gray-600 mb-4">
-          Area and Mode are separate for each gateway.
+      <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollPad}>
+        <Text style={commonScreen.sectionTitle}>Select gateway</Text>
+        <Text style={commonScreen.sectionHint}>
+          Area and Mode are scoped to the gateway you select.
         </Text>
         {gateways.map((gw) => (
           <GatewayCard
@@ -136,11 +135,11 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
         ))}
         <TouchableOpacity
           onPress={handleAddGateway}
-          className="mt-4 h-14 rounded-xl border-2 border-dashed border-gray-300 justify-center items-center"
-          activeOpacity={0.8}
+          style={commonScreen.dashedAdd}
+          activeOpacity={0.85}
         >
-          <Ionicons name="add-circle-outline" size={24} color="#6B6B6B" />
-          <Text className="text-base font-medium text-gray-600 mt-1">Add Gateway</Text>
+          <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
+          <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>Add gateway</Text>
         </TouchableOpacity>
       </ScrollView>
       <Sidebar
@@ -166,25 +165,54 @@ function GatewayCard({
   return (
     <TouchableOpacity
       onPress={onSelect}
-      activeOpacity={0.8}
-      className={`mb-3 p-4 rounded-xl border-2 ${
-        isSelected ? 'border-red-800 bg-red-50' : 'border-gray-200 bg-white'
-      }`}
+      activeOpacity={0.88}
+      style={[commonScreen.card, isSelected && commonScreen.cardSelected]}
     >
-      <View className="flex-row items-center justify-between">
-        <View className="flex-1">
-          <Text className="text-base font-semibold text-gray-900">{gateway.name}</Text>
-          <Text className="text-sm text-gray-500 mt-0.5">ID: {gateway.gatewayId}</Text>
-          {isSyncing && (
-            <Text className="text-xs text-gray-500 mt-1">Syncing areas and bulb devices...</Text>
-          )}
+      <View style={commonScreen.cardRow}>
+        <View style={styles.gwText}>
+          <Text style={styles.gwName}>{gateway.name}</Text>
+          <Text style={styles.gwId}>ID · {gateway.gatewayId}</Text>
+          {isSyncing ? (
+            <Text style={styles.gwSync}>Syncing areas and devices…</Text>
+          ) : null}
         </View>
-        {isSelected && (
-          <Ionicons name="checkmark-circle" size={24} color="#A61E1D" />
+        {isSelected ? (
+          <View style={styles.checkWrap}>
+            <Ionicons name="checkmark-circle" size={26} color={colors.primary} />
+          </View>
+        ) : (
+          <Ionicons name="chevron-forward" size={22} color={colors.textTertiary} />
         )}
       </View>
     </TouchableOpacity>
   );
 }
+
+const styles = StyleSheet.create({
+  gwText: {
+    flex: 1,
+    paddingRight: spacing.sm,
+  },
+  gwName: {
+    fontSize: fontSize.base,
+    fontFamily: fontFamily.semibold,
+    color: colors.textPrimary,
+  },
+  gwId: {
+    fontSize: fontSize.sm,
+    fontFamily: fontFamily.regular,
+    color: colors.textSecondary,
+    marginTop: 4,
+  },
+  gwSync: {
+    fontSize: fontSize.xs,
+    fontFamily: fontFamily.regular,
+    color: colors.textSecondary,
+    marginTop: 6,
+  },
+  checkWrap: {
+    justifyContent: 'center',
+  },
+});
 
 export default GatewayScreen;

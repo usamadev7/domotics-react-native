@@ -9,7 +9,8 @@ import {
   Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, borderRadius, fontSize, fontFamily } from '../../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../../theme';
 
 interface SidebarOption {
   id: string;
@@ -25,19 +26,19 @@ interface SidebarProps {
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ visible, onClose, options }) => {
-  const slideAnim = useRef(new Animated.Value(300)).current; // Start off-screen to the right
+  const slideAnim = useRef(new Animated.Value(320)).current;
 
   useEffect(() => {
     if (visible) {
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 300,
+        duration: 280,
         useNativeDriver: true,
       }).start();
     } else {
       Animated.timing(slideAnim, {
-        toValue: 300,
-        duration: 300,
+        toValue: 320,
+        duration: 260,
         useNativeDriver: true,
       }).start();
     }
@@ -60,27 +61,39 @@ const Sidebar: React.FC<SidebarProps> = ({ visible, onClose, options }) => {
             },
           ]}
         >
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Menu</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color={colors.textSecondary} />
+          <LinearGradient
+            colors={[colors.card, colors.screenMuted]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 0.35 }}
+            style={styles.header}
+          >
+            <View>
+              <Text style={styles.headerEyebrow}>Account</Text>
+              <Text style={styles.headerTitle}>Menu</Text>
+            </View>
+            <TouchableOpacity onPress={onClose} style={styles.closeButton} hitSlop={12}>
+              <View style={styles.closeInner}>
+                <Ionicons name="close" size={22} color={colors.textPrimary} />
+              </View>
             </TouchableOpacity>
-          </View>
+          </LinearGradient>
 
           <View style={styles.optionsContainer}>
-            {options.map((option) => (
+            {options.map((option, index) => (
               <TouchableOpacity
                 key={option.id}
-                style={styles.option}
+                style={[styles.option, index === 0 && styles.optionFirst]}
                 onPress={() => {
                   option.onPress();
                   onClose();
                 }}
-                activeOpacity={0.7}
+                activeOpacity={0.75}
               >
-                {option.icon && <Text style={styles.optionIcon}>{option.icon}</Text>}
+                {option.icon ? <Text style={styles.optionIcon}>{option.icon}</Text> : null}
                 <Text style={styles.optionLabel}>{option.label}</Text>
-                <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+                <View style={styles.optionChevron}>
+                  <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+                </View>
               </TouchableOpacity>
             ))}
           </View>
@@ -100,44 +113,66 @@ const styles = StyleSheet.create({
     backgroundColor: colors.overlay,
   },
   sidebar: {
-    width: '75%',
-    backgroundColor: colors.white,
+    width: '80%',
+    maxWidth: 320,
+    backgroundColor: colors.card,
     height: '100%',
     position: 'absolute',
     right: 0,
     top: 0,
-    shadowColor: colors.black,
-    shadowOffset: { width: -2, height: 0 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 8,
+    ...Shadows.lifted,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  headerEyebrow: {
+    fontSize: fontSize.xs,
+    fontFamily: fontFamily.medium,
+    color: colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
   headerTitle: {
-    fontSize: fontSize.xl,
+    fontSize: fontSize.xxl,
     fontFamily: fontFamily.semibold,
-    color: colors.textPrimary,
+    color: colors.ink,
   },
   closeButton: {
     padding: spacing.xs,
   },
+  closeInner: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   optionsContainer: {
-    paddingVertical: spacing.sm,
+    padding: spacing.md,
+    paddingTop: spacing.lg,
   },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.screenMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  optionFirst: {
+    marginTop: 0,
   },
   optionIcon: {
     fontSize: fontSize.xl,
@@ -146,8 +181,16 @@ const styles = StyleSheet.create({
   optionLabel: {
     flex: 1,
     fontSize: fontSize.base,
-    fontFamily: fontFamily.regular,
+    fontFamily: fontFamily.medium,
     color: colors.textPrimary,
+  },
+  optionChevron: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.accentWash,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
 

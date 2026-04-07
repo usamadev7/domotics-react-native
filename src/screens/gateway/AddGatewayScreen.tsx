@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
 import Input from '../../components/ui/Input';
 import SecureInput from '../../components/ui/SecureInput';
+import Button from '../../components/ui/Button';
 import { useGateways } from '../../contexts/GatewayContext';
 import { RootStackParamList } from '../../navigation/types';
+import { colors } from '../../theme';
+import { commonScreen } from '../../theme/commonScreenStyles';
 
 type AddGatewayScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AddGateway'>;
@@ -57,14 +60,21 @@ const AddGatewayScreen: React.FC<AddGatewayScreenProps> = ({ navigation }) => {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-white"
+      style={{ flex: 1, backgroundColor: colors.screenMuted }}
     >
       <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ padding: 24, paddingBottom: 40 }}
+        style={{ flex: 1 }}
+        contentContainerStyle={commonScreen.scrollPad}
         keyboardShouldPersistTaps="handled"
       >
-        <Text className="text-base text-gray-600 mb-6">
+        <Text
+          style={{
+            fontSize: 16,
+            color: colors.textSecondary,
+            marginBottom: 24,
+            lineHeight: 24,
+          }}
+        >
           Enter your gateway details. Each gateway has its own Area and Mode.
         </Text>
 
@@ -96,16 +106,7 @@ const AddGatewayScreen: React.FC<AddGatewayScreenProps> = ({ navigation }) => {
           </Text>
         )}
 
-        <TouchableOpacity
-          onPress={handleSubmit}
-          disabled={loading}
-          className="bg-red-800 h-14 rounded-xl justify-center items-center mt-4"
-          activeOpacity={0.8}
-        >
-          <Text className="text-base font-semibold text-white">
-            {loading ? 'Adding…' : 'Add Gateway'}
-          </Text>
-        </TouchableOpacity>
+        <Button title="Add gateway" onPress={handleSubmit} loading={loading} style={{ marginTop: 16 }} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

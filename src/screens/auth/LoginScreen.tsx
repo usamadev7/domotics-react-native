@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, Input } from '../../components/ui';
 import { AuthLayout } from '../../components/layouts';
-import { colors, spacing, fontSize, fontFamily } from '../../theme';
+import { colors, spacing, fontSize, fontFamily, borderRadius, Shadows } from '../../theme';
 import { useAuth } from '../../contexts/AuthContext';
 import { useGateways } from '../../contexts/GatewayContext';
 import { useAreas } from '../../contexts/AreaContext';
@@ -102,7 +102,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       <AgentGenderSelector />
 
       {/* Form */}
-      <View style={styles.formContainer}>
+      <View style={styles.formCard}>
         <Input
           label="Username"
           placeholder="Enter your username"
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: fontSize.xxxl,
     fontFamily: fontFamily.semibold,
-    color: colors.textPrimary,
+    color: colors.ink,
     marginBottom: spacing.sm,
   },
   subtitle: {
@@ -173,8 +173,14 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontFamily: fontFamily.regular,
   },
-  formContainer: {
+  formCard: {
     marginBottom: spacing.lg,
+    backgroundColor: colors.card,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...Shadows.card,
   },
   forgotPasswordButton: {
     alignSelf: 'flex-end',

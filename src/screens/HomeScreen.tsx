@@ -1,13 +1,21 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  StyleSheet,
+} from 'react-native';
 import { CompositeNavigationProp } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import Sidebar from '../components/ui/Sidebar';
 import AgentCard from '../components/agent/AgentCard';
 import AgentInteractionModal from '../components/agent/AgentInteractionModal';
-import { colors } from '../theme';
+import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../theme';
 import { RootStackParamList, TabParamList } from '../navigation/types';
 import { Gateway, useGateways } from '../contexts/GatewayContext';
 import { Area, useAreas } from '../contexts/AreaContext';
@@ -23,7 +31,6 @@ type HomeScreenProps = {
 const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [sidebarVisible, setSidebarVisible] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
-  /** First agent open after landing on Home (e.g. post-login): show welcome prompt from avatar. */
   const [welcomeOnConnect, setWelcomeOnConnect] = useState(true);
   const [addingDemo, setAddingDemo] = useState(false);
   const { gateways, selectedGatewayId, setGatewaysData } = useGateways();
@@ -113,7 +120,6 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       icon: '👤',
       onPress: () => navigation.navigate('AvatarSettings'),
     },
-    // Add more options here as needed
   ];
 
   React.useEffect(() => {
@@ -124,11 +130,11 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     navigation.setOptions({
       headerRight: () => (
         <TouchableOpacity
-          className="mr-4 p-1"
+          style={styles.headerIconBtn}
           onPress={() => setSidebarVisible(true)}
           activeOpacity={0.7}
         >
-          <Ionicons name="settings-outline" size={24} color={colors.textPrimary} />
+          <Ionicons name="settings-outline" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
       ),
     });
@@ -136,18 +142,27 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
   return (
     <>
-      <ScrollView className="flex-1 bg-white" contentContainerStyle={{ padding: 24 }}>
-        <View className="mb-8">
-          <Text className="text-3xl font-semibold text-gray-900 mb-2">Welcome Home</Text>
-          <Text className="text-base text-gray-600">
-            Manage your smart home devices and agents
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <LinearGradient
+          colors={[colors.accentWashStrong, colors.accentWash]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.hero}
+        >
+          <Text style={styles.heroEyebrow}>Smart home</Text>
+          <Text style={styles.heroTitle}>Welcome home</Text>
+          <Text style={styles.heroSubtitle}>
+            Your AI assistant and devices in one place
           </Text>
-        </View>
+        </LinearGradient>
 
-        {/* HeyGen Agent Card */}
         <AgentCard
           agentName="Hygiene Agent"
-          helperText="Get help with your smart home hygiene tasks"
+          helperText="Voice control for lights, scenes, and home status"
           onInteract={() => {
             setWelcomeOnConnect(false);
             setModalVisible(true);
@@ -156,12 +171,13 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
         <TouchableOpacity
           onPress={handleAddDemoData}
-          className="mt-4 bg-[#A61E1D] h-12 rounded-xl justify-center items-center"
-          activeOpacity={0.8}
+          style={[styles.demoBtn, addingDemo && styles.demoBtnDisabled]}
+          activeOpacity={0.88}
           disabled={addingDemo}
         >
-          <Text className="text-white font-semibold">
-            {addingDemo ? 'Adding demo data...' : 'Add Demo Data'}
+          <Ionicons name="flask-outline" size={20} color={colors.primary} />
+          <Text style={styles.demoBtnText}>
+            {addingDemo ? 'Adding demo data…' : 'Load demo home data'}
           </Text>
         </TouchableOpacity>
       </ScrollView>
@@ -184,5 +200,72 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     </>
   );
 };
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.screenMuted,
+  },
+  scrollContent: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  headerIconBtn: {
+    marginRight: spacing.md,
+    padding: spacing.sm,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.card,
+    ...Shadows.sm,
+  },
+  hero: {
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.accentWashStrong,
+  },
+  heroEyebrow: {
+    fontSize: fontSize.xs,
+    fontFamily: fontFamily.semibold,
+    color: colors.primary,
+    textTransform: 'uppercase',
+    letterSpacing: 1.2,
+    marginBottom: spacing.sm,
+  },
+  heroTitle: {
+    fontSize: fontSize.xxxl,
+    fontFamily: fontFamily.semibold,
+    color: colors.ink,
+    marginBottom: spacing.xs,
+  },
+  heroSubtitle: {
+    fontSize: fontSize.base,
+    fontFamily: fontFamily.regular,
+    color: colors.textSecondary,
+    lineHeight: 22,
+  },
+  demoBtn: {
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    height: 52,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.card,
+    borderWidth: 1.5,
+    borderColor: colors.accentWashStrong,
+    borderStyle: 'dashed',
+    ...Shadows.sm,
+  },
+  demoBtnDisabled: {
+    opacity: 0.6,
+  },
+  demoBtnText: {
+    fontSize: fontSize.base,
+    fontFamily: fontFamily.semibold,
+    color: colors.primary,
+  },
+});
 
 export default HomeScreen;

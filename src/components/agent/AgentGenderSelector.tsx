@@ -9,7 +9,7 @@ import {
   Platform,
   UIManager,
 } from 'react-native';
-import { colors, spacing, fontSize, fontFamily } from '../../theme';
+import { colors, spacing, fontSize, fontFamily, Shadows, borderRadius } from '../../theme';
 import { AgentGender } from '../../constants/heygen';
 import { AGENT_AVATAR_STORAGE_KEY, AGENT_AVATAR_PREVIEW_GIF } from '../../constants/agentAvatar';
 import { storage } from '../../utils/storage';
@@ -87,11 +87,17 @@ const AgentGenderSelector: React.FC = () => {
 const styles = StyleSheet.create({
   section: {
     marginBottom: spacing.lg,
+    backgroundColor: colors.card,
+    borderRadius: borderRadius.xl,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...Shadows.card,
   },
   title: {
     fontSize: fontSize.lg,
     fontFamily: fontFamily.semibold,
-    color: colors.textPrimary,
+    color: colors.ink,
     marginBottom: spacing.xs,
   },
   subtitle: {
@@ -99,6 +105,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.regular,
     color: colors.textSecondary,
     marginBottom: spacing.md,
+    lineHeight: 20,
   },
   row: {
     flexDirection: 'row',
@@ -106,21 +113,22 @@ const styles = StyleSheet.create({
   },
   option: {
     flex: 1,
-    borderRadius: 14,
+    borderRadius: borderRadius.lg,
     borderWidth: 2,
     borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.screenMuted,
     overflow: 'hidden',
     paddingBottom: spacing.sm,
   },
   optionSelected: {
     borderColor: colors.primary,
     backgroundColor: colors.white,
+    ...Shadows.sm,
   },
   preview: {
     width: '100%',
     height: 112,
-    backgroundColor: colors.black,
+    backgroundColor: colors.ink,
   },
   optionLabel: {
     marginTop: spacing.sm,

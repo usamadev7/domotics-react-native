@@ -7,7 +7,7 @@ import {
   ViewStyle,
   TextStyle,
 } from 'react-native';
-import { colors, spacing, borderRadius, fontSize, fontFamily } from '../../theme';
+import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../../theme';
 
 interface ButtonProps {
   title: string;
@@ -62,13 +62,14 @@ const Button: React.FC<ButtonProps> = ({
 const styles = StyleSheet.create({
   button: {
     height: 56,
-    borderRadius: borderRadius.md,
+    borderRadius: borderRadius.lg,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
   },
   primaryButton: {
     backgroundColor: colors.primary,
+    ...Shadows.primaryButton,
   },
   secondaryButton: {
     backgroundColor: colors.surface,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, StyleSheet } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +15,8 @@ import {
   savePowerState,
   syncHuaweiGatewayAreasAndBulbs,
 } from '../../services/huaweiSmartApi';
+import { colors, fontSize, fontFamily, spacing, borderRadius } from '../../theme';
+import { commonScreen } from '../../theme/commonScreenStyles';
 
 type DeviceScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Device'>;
@@ -29,57 +31,59 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
   const devices = getDevicesByAreaId(areaId);
   const [updatingDeviceId, setUpdatingDeviceId] = React.useState<string | null>(null);
 
-  // Refs so refreshGatewaySync stays stable (same function reference) even when
-  // allDevices/allAreas change after a sync write. Without this, the sync useEffect
-  // restarts on every device update, causing an infinite polling loop.
   const allDevicesRef = React.useRef(allDevices);
   const allAreasRef = React.useRef(allAreas);
   const updatingDeviceIdRef = React.useRef(updatingDeviceId);
-  React.useEffect(() => { allDevicesRef.current = allDevices; }, [allDevices]);
-  React.useEffect(() => { allAreasRef.current = allAreas; }, [allAreas]);
-  React.useEffect(() => { updatingDeviceIdRef.current = updatingDeviceId; }, [updatingDeviceId]);
+  React.useEffect(() => {
+    allDevicesRef.current = allDevices;
+  }, [allDevices]);
+  React.useEffect(() => {
+    allAreasRef.current = allAreas;
+  }, [allAreas]);
+  React.useEffect(() => {
+    updatingDeviceIdRef.current = updatingDeviceId;
+  }, [updatingDeviceId]);
 
   const handleAddDevice = () => {
     navigation.navigate('SelectDeviceType', { areaId, areaName });
   };
 
-  // refreshGatewaySync only depends on selectedGateway and the two stable setters,
-  // NOT on allDevices/allAreas, so its reference stays stable between renders.
-  const refreshGatewaySync = React.useCallback(async (overridePowerByDeviceId?: Record<string, boolean>) => {
-    if (!selectedGateway) return;
+  const refreshGatewaySync = React.useCallback(
+    async (overridePowerByDeviceId?: Record<string, boolean>) => {
+      if (!selectedGateway) return;
 
-    // Dedicated power state store is the authoritative source.
-    // In-memory state is merged on top as a secondary source.
-    const storedPowerStates = await loadAllPowerStates();
-    const inMemoryPowerStates = Object.fromEntries(
-      allDevicesRef.current
-        .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
-        .map((d) => [String(d.deviceId), !!d.isOn])
-    );
-    const previousPowerByDeviceId: Record<string, boolean> = {
-      ...storedPowerStates,
-      ...inMemoryPowerStates,
-      ...(overridePowerByDeviceId ?? {}),
-    };
+      const storedPowerStates = await loadAllPowerStates();
+      const inMemoryPowerStates = Object.fromEntries(
+        allDevicesRef.current
+          .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
+          .map((d) => [String(d.deviceId), !!d.isOn])
+      );
+      const previousPowerByDeviceId: Record<string, boolean> = {
+        ...storedPowerStates,
+        ...inMemoryPowerStates,
+        ...(overridePowerByDeviceId ?? {}),
+      };
 
-    const synced = await syncHuaweiGatewayAreasAndBulbs({
-      localGatewayId: selectedGateway.id,
-      hostId: selectedGateway.gatewayId,
-      previousPowerByDeviceId,
-    });
+      const synced = await syncHuaweiGatewayAreasAndBulbs({
+        localGatewayId: selectedGateway.id,
+        hostId: selectedGateway.gatewayId,
+        previousPowerByDeviceId,
+      });
 
-    const nextAreas = [
-      ...allAreasRef.current.filter((a) => a.gatewayId !== selectedGateway.id),
-      ...synced.areas,
-    ];
-    await setAreasData(nextAreas);
+      const nextAreas = [
+        ...allAreasRef.current.filter((a) => a.gatewayId !== selectedGateway.id),
+        ...synced.areas,
+      ];
+      await setAreasData(nextAreas);
 
-    const nextDevices = [
-      ...allDevicesRef.current.filter((d) => !d.id.startsWith(`device_hw_${selectedGateway.id}_`)),
-      ...synced.devices,
-    ];
-    await setDevicesData(nextDevices);
-  }, [selectedGateway, setAreasData, setDevicesData]);
+      const nextDevices = [
+        ...allDevicesRef.current.filter((d) => !d.id.startsWith(`device_hw_${selectedGateway.id}_`)),
+        ...synced.devices,
+      ];
+      await setDevicesData(nextDevices);
+    },
+    [selectedGateway, setAreasData, setDevicesData]
+  );
 
   const handleToggleBulb = React.useCallback(
     async (deviceRecordId: string, nextIsOn: boolean, eleId?: string) => {
@@ -107,8 +111,6 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
           turnOn: nextIsOn,
         });
 
-        // Persist to dedicated power state store FIRST so the next sync
-        // reads the correct state even before the context write finishes.
         await savePowerState(eleId, nextIsOn);
         await setDevicePower(deviceRecordId, nextIsOn);
         await refreshGatewaySync({ [eleId]: nextIsOn });
@@ -124,8 +126,6 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
     [selectedGateway, setDevicePower, refreshGatewaySync]
   );
 
-  // Background poll — refreshGatewaySync is now stable so this interval is created
-  // once per gateway selection and runs every 5 s without restarting on each render.
   React.useEffect(() => {
     if (!selectedGateway) return;
     let cancelled = false;
@@ -151,25 +151,25 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
   }, [selectedGateway, refreshGatewaySync]);
 
   return (
-    <ScrollView className="flex-1 bg-white" contentContainerStyle={{ padding: 24 }}>
-      <Text className="text-sm text-gray-500 mb-1">Devices in</Text>
-      <Text className="text-xl font-semibold text-gray-900 mb-6">{areaName}</Text>
+    <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollPad}>
+      <Text style={commonScreen.eyebrow}>Devices in</Text>
+      <Text style={styles.areaTitle}>{areaName}</Text>
 
       {devices.length === 0 ? (
-        <View className="items-center py-12">
-          <View className="w-20 h-20 bg-gray-100 rounded-full justify-center items-center mb-4">
-            <Ionicons name="hardware-chip-outline" size={40} color="#6B6B6B" />
+        <View style={commonScreen.emptyWrap}>
+          <View style={[commonScreen.emptyIcon, { marginTop: spacing.lg }]}>
+            <Ionicons name="hardware-chip-outline" size={40} color={colors.primary} />
           </View>
-          <Text className="text-lg font-semibold text-gray-900 mb-2">No devices yet</Text>
-          <Text className="text-base text-gray-600 text-center max-w-xs mb-6">
-            Add devices to this area. Click to select the device type, then name it.
+          <Text style={commonScreen.emptyTitle}>No devices yet</Text>
+          <Text style={commonScreen.emptyBody}>
+            Add devices to this area: pick a type, then name it.
           </Text>
           <TouchableOpacity
             onPress={handleAddDevice}
-            className="bg-red-800 h-14 rounded-xl justify-center items-center px-8"
-            activeOpacity={0.8}
+            style={[commonScreen.primaryCta, { paddingHorizontal: spacing.xxl }]}
+            activeOpacity={0.88}
           >
-            <Text className="text-base font-semibold text-white">Add device</Text>
+            <Text style={commonScreen.primaryCtaText}>Add device</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -186,61 +186,130 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
                     deviceRecordId: d.id,
                   })
                 }
-                activeOpacity={0.8}
-                className="flex-row items-center py-4 border-b border-gray-100"
+                activeOpacity={0.88}
+                style={commonScreen.card}
               >
-                <View className="w-10 h-10 rounded-full bg-gray-100 items-center justify-center mr-3">
-                  <Ionicons
-                    name={(typeInfo?.icon ?? 'hardware-chip-outline') as any}
-                    size={22}
-                    color="#6B6B6B"
-                  />
-                </View>
-                <View className="flex-1">
-                  <Text className="text-base font-medium text-gray-900">{d.name}</Text>
-                  {(typeInfo || d.factory || d.deviceId) && (
-                    <Text className="text-sm text-gray-500" numberOfLines={2}>
-                      {[
-                        typeInfo?.name,
-                        d.factory ? `Factory: ${d.factory}` : undefined,
-                        d.deviceId ? `ID: ${d.deviceId}` : undefined,
-                      ]
-                        .filter(Boolean)
-                        .join(' • ')}
+                <View style={styles.deviceRow}>
+                  <View style={styles.deviceIcon}>
+                    <Ionicons
+                      name={(typeInfo?.icon ?? 'hardware-chip-outline') as React.ComponentProps<
+                        typeof Ionicons
+                      >['name']}
+                      size={22}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <View style={styles.deviceText}>
+                    <Text style={styles.deviceName}>{d.name}</Text>
+                    {(typeInfo || d.factory || d.deviceId) && (
+                      <Text style={styles.deviceMeta} numberOfLines={2}>
+                        {[
+                          typeInfo?.name,
+                          d.factory ? `Factory: ${d.factory}` : undefined,
+                          d.deviceId ? `ID: ${d.deviceId}` : undefined,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Text>
+                    )}
+                  </View>
+                  <TouchableOpacity
+                    onPress={(e) => {
+                      e.stopPropagation?.();
+                      void handleToggleBulb(d.id, !d.isOn, d.deviceId);
+                    }}
+                    style={[
+                      styles.powerPill,
+                      d.isOn ? styles.powerOn : styles.powerOff,
+                      updatingDeviceId === d.id && styles.powerBusy,
+                    ]}
+                    activeOpacity={0.85}
+                    disabled={updatingDeviceId === d.id}
+                  >
+                    <Text style={[styles.powerText, d.isOn ? styles.powerTextOn : styles.powerTextOff]}>
+                      {updatingDeviceId === d.id ? '…' : d.isOn ? 'ON' : 'OFF'}
                     </Text>
-                  )}
+                  </TouchableOpacity>
+                  <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
                 </View>
-                <TouchableOpacity
-                  onPress={(e) => {
-                    e.stopPropagation?.();
-                    void handleToggleBulb(d.id, !d.isOn, d.deviceId);
-                  }}
-                  className={`px-3 py-1.5 rounded-full mr-2 ${
-                    d.isOn ? 'bg-green-100' : 'bg-gray-200'
-                  } ${updatingDeviceId === d.id ? 'opacity-50' : ''}`}
-                  activeOpacity={0.8}
-                  disabled={updatingDeviceId === d.id}
-                >
-                  <Text className={`text-xs font-semibold ${d.isOn ? 'text-green-700' : 'text-gray-600'}`}>
-                    {updatingDeviceId === d.id ? '...' : d.isOn ? 'ON' : 'OFF'}
-                  </Text>
-                </TouchableOpacity>
-                <Ionicons name="chevron-forward" size={20} color="#9B9B9B" />
               </TouchableOpacity>
             );
           })}
           <TouchableOpacity
             onPress={handleAddDevice}
-            className="mt-4 h-14 rounded-xl border-2 border-dashed border-gray-300 flex-row justify-center items-center"
-            activeOpacity={0.8}
+            style={commonScreen.dashedAdd}
+            activeOpacity={0.85}
           >
-            <Ionicons name="add-circle-outline" size={24} color="#6B6B6B" />
-            <Text className="text-base font-medium text-gray-600 ml-2">Add device</Text>
+            <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
+            <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>Add device</Text>
           </TouchableOpacity>
         </>
       )}
     </ScrollView>
   );
 };
+
+const styles = StyleSheet.create({
+  areaTitle: {
+    fontSize: fontSize.xxl,
+    fontFamily: fontFamily.semibold,
+    color: colors.ink,
+    marginBottom: spacing.lg,
+  },
+  deviceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  deviceIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.accentWash,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
+  },
+  deviceText: {
+    flex: 1,
+    marginRight: spacing.sm,
+  },
+  deviceName: {
+    fontSize: fontSize.base,
+    fontFamily: fontFamily.semibold,
+    color: colors.textPrimary,
+  },
+  deviceMeta: {
+    fontSize: fontSize.sm,
+    fontFamily: fontFamily.regular,
+    color: colors.textSecondary,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  powerPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: borderRadius.full,
+    marginRight: spacing.sm,
+  },
+  powerOn: {
+    backgroundColor: 'rgba(46, 125, 50, 0.15)',
+  },
+  powerOff: {
+    backgroundColor: colors.surface,
+  },
+  powerBusy: {
+    opacity: 0.5,
+  },
+  powerText: {
+    fontSize: fontSize.xs,
+    fontFamily: fontFamily.semibold,
+  },
+  powerTextOn: {
+    color: colors.success,
+  },
+  powerTextOff: {
+    color: colors.textSecondary,
+  },
+});
 
 export default DeviceScreen;

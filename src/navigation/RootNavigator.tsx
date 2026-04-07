@@ -16,7 +16,7 @@ import { DeviceScreen, SelectDeviceTypeScreen, AddDeviceFormScreen, EditDeviceSc
 import { SceneEditorScreen } from '../screens/mode';
 import TabNavigator from './TabNavigator';
 import { RootStackParamList } from './types';
-import { colors } from '../theme';
+import { colors, fontFamily } from '../theme';
 import { useAuth } from '../contexts/AuthContext';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -33,12 +33,15 @@ const RootNavigator = () => {
       <Stack.Navigator
         initialRouteName={isAuthenticated ? 'MainTabs' : 'Login'}
         screenOptions={{
+          contentStyle: { backgroundColor: colors.screenMuted },
           headerStyle: {
-            backgroundColor: colors.background,
+            backgroundColor: colors.screenMuted,
           },
           headerTintColor: colors.textPrimary,
           headerTitleStyle: {
-            fontWeight: '600',
+            fontFamily: fontFamily.semibold,
+            fontSize: 18,
+            color: colors.textPrimary,
           },
           headerShadowVisible: false,
         }}

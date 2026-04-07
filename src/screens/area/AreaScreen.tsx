@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { CompositeNavigationProp } from '@react-navigation/native';
@@ -11,6 +11,8 @@ import { useAreas } from '../../contexts/AreaContext';
 import { useDevices } from '../../contexts/DeviceContext';
 import type { Area } from '../../contexts/AreaContext';
 import { syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
+import { colors, fontSize, fontFamily, spacing, borderRadius } from '../../theme';
+import { commonScreen } from '../../theme/commonScreenStyles';
 
 type AreaScreenProps = {
   navigation: CompositeNavigationProp<
@@ -44,11 +46,11 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
     navigation.setOptions({
       headerRight: () => (
         <TouchableOpacity
-          className="mr-4 p-1"
+          style={commonScreen.headerGear}
           onPress={() => setSidebarVisible(true)}
           activeOpacity={0.7}
         >
-          <Ionicons name="settings-outline" size={24} color="#111111" />
+          <Ionicons name="settings-outline" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
       ),
     });
@@ -110,14 +112,14 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
   if (!selectedGateway) {
     return (
       <>
-        <ScrollView className="flex-1 bg-white">
-          <View className="flex-1 justify-center items-center px-6 py-12">
-            <View className="w-20 h-20 bg-gray-100 rounded-full justify-center items-center mb-4">
-              <Ionicons name="location-outline" size={40} color="#6B6B6B" />
+        <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollCenter}>
+          <View style={commonScreen.emptyWrap}>
+            <View style={commonScreen.emptyIcon}>
+              <Ionicons name="location-outline" size={40} color={colors.primary} />
             </View>
-            <Text className="text-lg font-semibold text-gray-900 mb-2">No gateway selected</Text>
-            <Text className="text-base text-gray-600 text-center max-w-xs">
-              Select a gateway in the Gateway tab. Area is separate for each gateway.
+            <Text style={commonScreen.emptyTitle}>No gateway selected</Text>
+            <Text style={commonScreen.emptyBody}>
+              Choose a gateway in the Gateway tab. Areas are separate for each gateway.
             </Text>
           </View>
         </ScrollView>
@@ -133,32 +135,30 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
   if (areas.length === 0) {
     return (
       <>
-        <ScrollView className="flex-1 bg-white">
-          <View className="flex-1 justify-center items-center px-6 py-12">
-            <Text className="text-sm text-gray-500 mb-2">Area for: {selectedGateway.name}</Text>
-            {isSyncing && (
-              <Text className="text-sm text-gray-500 mb-2">
-                Syncing areas and bulb devices from gateway...
-              </Text>
-            )}
-            <View className="items-center mb-8">
-              <View className="w-20 h-20 bg-gray-100 rounded-full justify-center items-center mb-4">
-                <Ionicons name="location-outline" size={40} color="#6B6B6B" />
-              </View>
-              <Text className="text-2xl font-semibold text-gray-900 mb-2">No Areas</Text>
-              <Text className="text-base text-gray-600 text-center max-w-xs">
-                Create areas to organize your smart home devices. Tap an area to manage its devices.
-              </Text>
-              {syncError && (
-                <Text className="text-sm text-red-600 text-center mt-3 max-w-xs">{syncError}</Text>
-              )}
+        <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollCenter}>
+          <Text style={[commonScreen.eyebrow, { alignSelf: 'center' }]}>
+            Gateway · {selectedGateway.name}
+          </Text>
+          {isSyncing ? (
+            <Text style={[styles.syncLine, { alignSelf: 'center' }]}>
+              Syncing areas and devices…
+            </Text>
+          ) : null}
+          <View style={commonScreen.emptyWrap}>
+            <View style={commonScreen.emptyIcon}>
+              <Ionicons name="location-outline" size={40} color={colors.primary} />
             </View>
+            <Text style={commonScreen.emptyTitle}>No areas yet</Text>
+            <Text style={commonScreen.emptyBody}>
+              Create areas to organize devices. Tap an area to manage what is inside.
+            </Text>
+            {syncError ? <Text style={commonScreen.errorText}>{syncError}</Text> : null}
             <TouchableOpacity
               onPress={handleAddArea}
-              className="bg-red-800 h-14 rounded-xl justify-center items-center px-6 w-full max-w-xs"
-              activeOpacity={0.8}
+              style={[commonScreen.primaryCta, commonScreen.primaryCtaWide]}
+              activeOpacity={0.88}
             >
-              <Text className="text-base font-semibold text-white">Add Area</Text>
+              <Text style={commonScreen.primaryCtaText}>Add area</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -173,30 +173,33 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
 
   return (
     <>
-      <ScrollView className="flex-1 bg-white" contentContainerStyle={{ padding: 24 }}>
-        <Text className="text-sm text-gray-500 mb-1">Area for: {selectedGateway.name}</Text>
-        <Text className="text-lg font-semibold text-gray-900 mb-4">All areas</Text>
-        <Text className="text-sm text-gray-600 mb-4">
-          Tap an area to view and add devices.
-        </Text>
+      <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollPad}>
+        <Text style={commonScreen.eyebrow}>Gateway · {selectedGateway.name}</Text>
+        <Text style={commonScreen.sectionTitle}>Areas</Text>
+        <Text style={commonScreen.sectionHint}>Tap an area to view and add devices.</Text>
         {areas.map((area) => (
           <TouchableOpacity
             key={area.id}
             onPress={() => handleAreaPress(area)}
-            activeOpacity={0.8}
-            className="flex-row items-center justify-between py-4 px-4 mb-3 rounded-xl border-2 border-gray-200 bg-white"
+            activeOpacity={0.88}
+            style={commonScreen.card}
           >
-            <Text className="text-base font-semibold text-gray-900">{area.name}</Text>
-            <Ionicons name="chevron-forward" size={22} color="#6B6B6B" />
+            <View style={commonScreen.cardRow}>
+              <View style={styles.areaIcon}>
+                <Ionicons name="grid-outline" size={22} color={colors.primary} />
+              </View>
+              <Text style={styles.areaName}>{area.name}</Text>
+              <Ionicons name="chevron-forward" size={22} color={colors.textTertiary} />
+            </View>
           </TouchableOpacity>
         ))}
         <TouchableOpacity
           onPress={handleAddArea}
-          className="mt-4 h-14 rounded-xl border-2 border-dashed border-gray-300 flex-row justify-center items-center"
-          activeOpacity={0.8}
+          style={commonScreen.dashedAdd}
+          activeOpacity={0.85}
         >
-          <Ionicons name="add-circle-outline" size={24} color="#6B6B6B" />
-          <Text className="text-base font-medium text-gray-600 ml-2">Add Area</Text>
+          <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
+          <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>Add area</Text>
         </TouchableOpacity>
       </ScrollView>
       <Sidebar
@@ -207,5 +210,28 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
     </>
   );
 };
+
+const styles = StyleSheet.create({
+  syncLine: {
+    fontSize: fontSize.sm,
+    color: colors.textSecondary,
+    marginBottom: spacing.md,
+  },
+  areaIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.accentWash,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.md,
+  },
+  areaName: {
+    flex: 1,
+    fontSize: fontSize.base,
+    fontFamily: fontFamily.semibold,
+    color: colors.textPrimary,
+  },
+});
 
 export default AreaScreen;

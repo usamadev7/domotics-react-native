@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, TextInput, Text, StyleSheet, TouchableOpacity, TextInputProps } from 'react-native';
-import { colors, spacing, borderRadius, fontSize, fontFamily } from '../../theme';
+import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../../theme';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -65,11 +65,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     height: 56,
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    borderWidth: 1.5,
+    backgroundColor: colors.card,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
+    ...Shadows.sm,
   },
   inputContainerFocused: {
     borderColor: colors.borderFocus,

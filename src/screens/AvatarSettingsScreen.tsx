@@ -13,6 +13,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../navigation/types';
 import { storage } from '../utils/storage';
+import { colors } from '../theme';
 import { AGENT_AVATAR_STORAGE_KEY, AGENT_AVATAR_PREVIEW_GIF } from '../constants/agentAvatar';
 
 type AvatarSettingsScreenProps = {
@@ -87,7 +88,7 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
   };
 
   return (
-    <ScrollView className="flex-1 bg-white">
+    <ScrollView className="flex-1" style={{ backgroundColor: colors.screenMuted }}>
       <View className="px-6 py-8">
         {/* Header */}
         <View className="mb-8">

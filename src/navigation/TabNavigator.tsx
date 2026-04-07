@@ -1,44 +1,57 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HomeScreen from '../screens/HomeScreen';
 import { GatewayScreen } from '../screens/gateway';
 import { AreaScreen } from '../screens/area';
 import { ModeScreen } from '../screens/mode';
 import { VideoScreen } from '../screens/video';
 import { TabParamList } from './types';
+import { colors, fontFamily, Shadows } from '../theme';
 
 const Tab = createBottomTabNavigator<TabParamList>();
 
 const TabNavigator = () => {
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = 58 + Math.max(insets.bottom, 8);
+
   return (
     <Tab.Navigator
       initialRouteName="Home"
       screenOptions={{
         headerShown: true,
-        tabBarActiveTintColor: '#A61E1D',
-        tabBarInactiveTintColor: '#6B6B6B',
-        tabBarStyle: {
-          borderTopWidth: 1,
-          borderTopColor: '#E5E5E5',
-          paddingTop: 10,
-          paddingBottom: 0,
-          height: 95,
-          backgroundColor: '#FFFFFF',
-        },
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '500',
-        },
         headerStyle: {
-          backgroundColor: '#FFFFFF',
-          borderBottomWidth: 1,
-          borderBottomColor: '#E5E5E5',
+          backgroundColor: colors.screenMuted,
+          elevation: 0,
+          shadowOpacity: 0,
+          borderBottomWidth: 0,
         },
         headerTitleStyle: {
+          fontFamily: fontFamily.semibold,
           fontSize: 20,
-          fontWeight: '600',
-          color: '#111111',
+          color: colors.textPrimary,
+        },
+        headerTintColor: colors.textPrimary,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarStyle: {
+          backgroundColor: colors.card,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+          paddingTop: 8,
+          paddingBottom: Math.max(insets.bottom, 8),
+          height: tabBarHeight,
+          ...Shadows.tabBar,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontFamily: fontFamily.medium,
+          marginBottom: 4,
+        },
+        tabBarItemStyle: {
+          paddingTop: 4,
         },
       }}
     >
@@ -46,8 +59,20 @@ const TabNavigator = () => {
         name="Home"
         component={HomeScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
+          title: 'Home',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 44,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: focused ? colors.accentWashStrong : 'transparent',
+              }}
+            >
+              <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />
+            </View>
           ),
         }}
       />
@@ -55,8 +80,20 @@ const TabNavigator = () => {
         name="Gateway"
         component={GatewayScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="server-outline" size={size} color={color} />
+          title: 'Gateway',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 44,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: focused ? colors.accentWashStrong : 'transparent',
+              }}
+            >
+              <Ionicons name={focused ? 'server' : 'server-outline'} size={size} color={color} />
+            </View>
           ),
         }}
       />
@@ -64,8 +101,20 @@ const TabNavigator = () => {
         name="Area"
         component={AreaScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="location-outline" size={size} color={color} />
+          title: 'Area',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 44,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: focused ? colors.accentWashStrong : 'transparent',
+              }}
+            >
+              <Ionicons name={focused ? 'location' : 'location-outline'} size={size} color={color} />
+            </View>
           ),
         }}
       />
@@ -73,8 +122,24 @@ const TabNavigator = () => {
         name="Mode"
         component={ModeScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
+          title: 'Mode',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 44,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: focused ? colors.accentWashStrong : 'transparent',
+              }}
+            >
+              <Ionicons
+                name={focused ? 'color-wand' : 'color-wand-outline'}
+                size={size}
+                color={color}
+              />
+            </View>
           ),
         }}
       />
@@ -82,8 +147,20 @@ const TabNavigator = () => {
         name="Video"
         component={VideoScreen}
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="videocam-outline" size={size} color={color} />
+          title: 'Video',
+          tabBarIcon: ({ color, size, focused }) => (
+            <View
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 44,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: focused ? colors.accentWashStrong : 'transparent',
+              }}
+            >
+              <Ionicons name={focused ? 'videocam' : 'videocam-outline'} size={size} color={color} />
+            </View>
           ),
         }}
       />
