@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../../theme';
 
@@ -20,16 +19,11 @@ const AgentCard: React.FC<AgentCardProps> = ({
       <View style={styles.accentBar} />
       <View style={styles.inner}>
         <View style={styles.row}>
-          <LinearGradient
-            colors={[colors.primary, colors.primaryDark]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatarRing}
-          >
+          <View style={styles.avatarRing}>
             <View style={styles.avatarInner}>
               <Ionicons name="sparkles" size={28} color={colors.white} />
             </View>
-          </LinearGradient>
+          </View>
           <View style={styles.textBlock}>
             <View style={styles.badge}>
               <Text style={styles.badgeText}>AI</Text>
@@ -43,16 +37,11 @@ const AgentCard: React.FC<AgentCardProps> = ({
           style={styles.cta}
           activeOpacity={0.88}
         >
-          <LinearGradient
-            colors={[colors.primary, colors.primaryDark]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.ctaGradient}
-          >
+          <View style={styles.ctaInner}>
             <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.white} />
             <Text style={styles.ctaText}>Talk to agent</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
-          </LinearGradient>
+          </View>
         </TouchableOpacity>
       </View>
     </View>
@@ -86,6 +75,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: spacing.md,
+    backgroundColor: colors.primary,
   },
   avatarInner: {
     flex: 1,
@@ -131,13 +121,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...Shadows.primaryButton,
   },
-  ctaGradient: {
+  ctaInner: {
     flexDirection: 'row',
     height: 52,
+    borderRadius: borderRadius.lg,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
     paddingHorizontal: spacing.lg,
+    backgroundColor: colors.primary,
   },
   ctaText: {
     fontSize: fontSize.base,

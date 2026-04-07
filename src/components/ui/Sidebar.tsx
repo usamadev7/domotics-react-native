@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,10 +7,11 @@ import {
   Modal,
   Pressable,
   Animated,
+  Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../../theme';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface SidebarOption {
   id: string;
@@ -27,6 +28,31 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ visible, onClose, options }) => {
   const slideAnim = useRef(new Animated.Value(320)).current;
+  const { logout } = useAuth();
+
+  const confirmLogout = useCallback(() => {
+    Alert.alert(
+      'Sign out',
+      'You will need to sign in again to use the app.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Sign out',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await logout();
+                onClose();
+              } catch (e) {
+                console.error('Logout failed', e);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  }, [logout, onClose]);
 
   useEffect(() => {
     if (visible) {
@@ -61,12 +87,7 @@ const Sidebar: React.FC<SidebarProps> = ({ visible, onClose, options }) => {
             },
           ]}
         >
-          <LinearGradient
-            colors={[colors.card, colors.screenMuted]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0, y: 0.35 }}
-            style={styles.header}
-          >
+          <View style={styles.header}>
             <View>
               <Text style={styles.headerEyebrow}>Account</Text>
               <Text style={styles.headerTitle}>Menu</Text>
@@ -76,7 +97,7 @@ const Sidebar: React.FC<SidebarProps> = ({ visible, onClose, options }) => {
                 <Ionicons name="close" size={22} color={colors.textPrimary} />
               </View>
             </TouchableOpacity>
-          </LinearGradient>
+          </View>
 
           <View style={styles.optionsContainer}>
             {options.map((option, index) => (
@@ -96,6 +117,17 @@ const Sidebar: React.FC<SidebarProps> = ({ visible, onClose, options }) => {
                 </View>
               </TouchableOpacity>
             ))}
+
+            <View style={styles.divider} />
+
+            <TouchableOpacity
+              style={styles.logoutRow}
+              onPress={confirmLogout}
+              activeOpacity={0.75}
+            >
+              <Ionicons name="log-out-outline" size={22} color={colors.error} style={styles.logoutIcon} />
+              <Text style={styles.logoutLabel}>Sign out</Text>
+            </TouchableOpacity>
           </View>
         </Animated.View>
       </View>
@@ -131,6 +163,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+    backgroundColor: colors.screenMuted,
   },
   headerEyebrow: {
     fontSize: fontSize.xs,
@@ -191,6 +224,30 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentWash,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: spacing.md,
+    marginHorizontal: spacing.xs,
+  },
+  logoutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(211, 47, 47, 0.35)',
+    backgroundColor: 'rgba(211, 47, 47, 0.06)',
+  },
+  logoutIcon: {
+    marginRight: spacing.md,
+  },
+  logoutLabel: {
+    fontSize: fontSize.base,
+    fontFamily: fontFamily.semibold,
+    color: colors.error,
   },
 });
 

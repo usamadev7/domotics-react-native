@@ -4,7 +4,6 @@ import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { CompositeNavigationProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { LinearGradient } from 'expo-linear-gradient';
 import SecureInput from '../../components/ui/SecureInput';
 import Sidebar from '../../components/ui/Sidebar';
 import { RootStackParamList, TabParamList } from '../../navigation/types';
@@ -49,10 +48,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({ navigation }) => {
   return (
     <>
       <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollPad}>
-        <LinearGradient
-          colors={[colors.accentWashStrong, colors.accentWash]}
-          style={styles.hero}
-        >
+        <View style={styles.hero}>
           <View style={styles.heroIcon}>
             <Ionicons name="videocam" size={36} color={colors.primary} />
           </View>
@@ -60,7 +56,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({ navigation }) => {
           <Text style={styles.heroBody}>
             Connect your Mydomotics camera with your key and camera ID.
           </Text>
-        </LinearGradient>
+        </View>
 
         <View style={styles.panel}>
           <SecureInput
@@ -76,15 +72,10 @@ const VideoScreen: React.FC<VideoScreenProps> = ({ navigation }) => {
             placeholder="Enter camera ID"
           />
           <TouchableOpacity style={styles.accessBtn} activeOpacity={0.88}>
-            <LinearGradient
-              colors={[colors.primary, colors.primaryDark]}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.accessGradient}
-            >
+            <View style={styles.accessInner}>
               <Ionicons name="play" size={20} color={colors.white} />
               <Text style={styles.accessText}>Access camera</Text>
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -106,6 +97,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.accentWashStrong,
+    backgroundColor: colors.accentWash,
   },
   heroIcon: {
     width: 72,
@@ -145,12 +137,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...Shadows.primaryButton,
   },
-  accessGradient: {
+  accessInner: {
     height: 52,
+    borderRadius: borderRadius.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
+    backgroundColor: colors.primary,
   },
   accessText: {
     fontSize: fontSize.base,

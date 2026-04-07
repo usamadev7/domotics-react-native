@@ -11,7 +11,6 @@ import { CompositeNavigationProp } from '@react-navigation/native';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import Sidebar from '../components/ui/Sidebar';
 import AgentCard from '../components/agent/AgentCard';
 import AgentInteractionModal from '../components/agent/AgentInteractionModal';
@@ -147,18 +146,13 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <LinearGradient
-          colors={[colors.accentWashStrong, colors.accentWash]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.hero}
-        >
+        <View style={styles.hero}>
           <Text style={styles.heroEyebrow}>Smart home</Text>
           <Text style={styles.heroTitle}>Welcome home</Text>
           <Text style={styles.heroSubtitle}>
             Your AI assistant and devices in one place
           </Text>
-        </LinearGradient>
+        </View>
 
         <AgentCard
           agentName="Hygiene Agent"
@@ -223,6 +217,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
     borderWidth: 1,
     borderColor: colors.accentWashStrong,
+    backgroundColor: colors.accentWash,
   },
   heroEyebrow: {
     fontSize: fontSize.xs,
