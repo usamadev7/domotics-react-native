@@ -11,7 +11,6 @@ import { RootStackParamList } from '../../navigation/types';
 import {
   controlHuaweiBulb,
   getStoredHuaweiCredentials,
-  loadAllPowerStates,
   savePowerState,
   syncHuaweiGatewayAreasAndBulbs,
 } from '../../services/huaweiSmartApi';
@@ -49,25 +48,12 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
   };
 
   const refreshGatewaySync = React.useCallback(
-    async (overridePowerByDeviceId?: Record<string, boolean>) => {
+    async () => {
       if (!selectedGateway) return;
-
-      const storedPowerStates = await loadAllPowerStates();
-      const inMemoryPowerStates = Object.fromEntries(
-        allDevicesRef.current
-          .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
-          .map((d) => [String(d.deviceId), !!d.isOn])
-      );
-      const previousPowerByDeviceId: Record<string, boolean> = {
-        ...storedPowerStates,
-        ...inMemoryPowerStates,
-        ...(overridePowerByDeviceId ?? {}),
-      };
 
       const synced = await syncHuaweiGatewayAreasAndBulbs({
         localGatewayId: selectedGateway.id,
         hostId: selectedGateway.gatewayId,
-        previousPowerByDeviceId,
       });
 
       const nextAreas = [
@@ -113,7 +99,7 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
 
         await savePowerState(eleId, nextIsOn);
         await setDevicePower(deviceRecordId, nextIsOn);
-        await refreshGatewaySync({ [eleId]: nextIsOn });
+        await refreshGatewaySync();
       } catch (error) {
         Alert.alert(
           'Control failed',

@@ -10,7 +10,7 @@ import { useGateways } from '../../contexts/GatewayContext';
 import { useAreas } from '../../contexts/AreaContext';
 import { useDevices } from '../../contexts/DeviceContext';
 import type { Gateway } from '../../contexts/GatewayContext';
-import { loadAllPowerStates, syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
+import { syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
 import { colors, fontSize, fontFamily, spacing } from '../../theme';
 import { commonScreen } from '../../theme/commonScreenStyles';
 
@@ -62,11 +62,9 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
     setSyncingGatewayId(gateway.id);
     try {
       await setSelectedGatewayId(gateway.id);
-      const previousPowerByDeviceId = await loadAllPowerStates();
       const synced = await syncHuaweiGatewayAreasAndBulbs({
         localGatewayId: gateway.id,
         hostId: gateway.gatewayId,
-        previousPowerByDeviceId,
       });
 
       const nextAreas = [...areas.filter((a) => a.gatewayId !== gateway.id), ...synced.areas];

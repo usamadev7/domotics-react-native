@@ -6,7 +6,6 @@ import { useDevices } from '../../contexts/DeviceContext';
 import {
   getHuaweiGatewayList,
   getStoredHuaweiCredentials,
-  loadAllPowerStates,
   syncHuaweiGatewayAreasAndBulbs,
 } from '../../services/huaweiSmartApi';
 
@@ -51,15 +50,9 @@ const HuaweiBootstrapSync: React.FC = () => {
           return;
         }
 
-        // Use the dedicated power state store as the authoritative source.
-        // This is a small {eleId: boolean} map written every time the user
-        // toggles a bulb, so it always has the correct last-known state.
-        const previousPowerByDeviceId = await loadAllPowerStates();
-
         const synced = await syncHuaweiGatewayAreasAndBulbs({
           localGatewayId: mapped[0].id,
           hostId: mapped[0].gatewayId,
-          previousPowerByDeviceId,
         });
 
         await setAreasData(synced.areas);
@@ -75,7 +68,6 @@ const HuaweiBootstrapSync: React.FC = () => {
     run();
     // Intentionally NOT including devices — reading in-memory devices caused an
     // infinite re-sync loop whenever setDevicesData updated the context.
-    // Power state is now read directly from the persistent store instead.
   }, [isAuthenticated, isLoading, setGatewaysData, setAreasData, setDevicesData]);
 
   return null;

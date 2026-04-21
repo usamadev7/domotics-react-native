@@ -73,15 +73,9 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
       setIsSyncing(true);
       setSyncError(null);
       try {
-        const previousPowerByDeviceId = Object.fromEntries(
-          allDevices
-            .filter((d) => d.deviceTypeId === 'light' && !!d.deviceId)
-            .map((d) => [String(d.deviceId), !!d.isOn])
-        );
         const synced = await syncHuaweiGatewayAreasAndBulbs({
           localGatewayId: selectedGateway.id,
           hostId: selectedGateway.gatewayId,
-          previousPowerByDeviceId,
         });
 
         const nextAreas = [

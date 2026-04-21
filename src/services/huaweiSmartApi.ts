@@ -205,10 +205,7 @@ function isBulbDevice(device: HuaweiDevice): boolean {
   return Number(device.eleType) === 2;
 }
 
-function resolveDevicePowerState(
-  eleStatus: unknown,
-  fallbackState: boolean
-): boolean {
+function resolveDevicePowerState(eleStatus: unknown): boolean {
   if (typeof eleStatus === 'boolean') {
     return eleStatus;
   }
@@ -217,15 +214,14 @@ function resolveDevicePowerState(
     // Huawei docs: 0=Off, 1=On, 2=Stop
     return normalized === 1;
   }
-  return fallbackState;
+  return false;
 }
 
 export async function syncHuaweiGatewayAreasAndBulbs(params: {
   localGatewayId: string;
   hostId: string;
-  previousPowerByDeviceId?: Record<string, boolean>;
 }): Promise<{ areas: SyncedArea[]; devices: SyncedDevice[] }> {
-  const { localGatewayId, hostId, previousPowerByDeviceId = {} } = params;
+  const { localGatewayId, hostId } = params;
   const [areasResponse, devicesResponse] = await Promise.all([
     getHuaweiAreaList(hostId),
     getHuaweiDeviceList(hostId),
@@ -281,10 +277,7 @@ export async function syncHuaweiGatewayAreasAndBulbs(params: {
           ? undefined
           : String(device.eleFactoryType),
       isOn:
-        resolveDevicePowerState(
-          device.eleStatus,
-          previousPowerByDeviceId[String(device.eleId)] ?? false
-        ),
+        resolveDevicePowerState(device.eleStatus),
     });
   });
 
