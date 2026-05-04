@@ -29,7 +29,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.domoticsreactapp"
+      "package": "com.mdaiapp.domoticsapp"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -73,7 +73,7 @@
         }
       },
       "bitcode": false,
-      "bundleIdentifier": "com.anonymous.domoticsreactapp"
+      "bundleIdentifier": "com.mdaiapp.domoticsapp"
     }
   }
 }
