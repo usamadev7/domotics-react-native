@@ -18,21 +18,12 @@ import { useGateways } from '../../contexts/GatewayContext';
 import { useAreas } from '../../contexts/AreaContext';
 import { useDevices } from '../../contexts/DeviceContext';
 import { SceneDeviceAction, Weekday, useScenes } from '../../contexts/SceneContext';
+import { it, sceneEditorWeekdays } from '../../locale/it';
 
 type SceneEditorScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'SceneEditor'>;
   route: RouteProp<RootStackParamList, 'SceneEditor'>;
 };
-
-const WEEKDAYS: { id: Weekday; label: string }[] = [
-  { id: 'mon', label: 'Mon' },
-  { id: 'tue', label: 'Tue' },
-  { id: 'wed', label: 'Wed' },
-  { id: 'thu', label: 'Thu' },
-  { id: 'fri', label: 'Fri' },
-  { id: 'sat', label: 'Sat' },
-  { id: 'sun', label: 'Sun' },
-];
 
 const isValidTime = (value: string) => /^([01]\d|2[0-3]):([0-5]\d)$/.test(value);
 
@@ -58,8 +49,8 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
 
   useEffect(() => {
     navigation.setOptions({
-      title: existingScene ? 'Edit scene' : 'Create scene',
-      headerBackTitle: 'Back',
+      title: existingScene ? it.sceneEditor.editHeader : it.sceneEditor.createHeader,
+      headerBackTitle: it.nav.back,
     });
   }, [existingScene, navigation]);
 
@@ -109,30 +100,30 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
       await Promise.all(
         selectedDeviceIds.map((id) => setDevicePower(id, actions[id]?.power ?? false))
       );
-      Alert.alert('Scene executed', 'Devices were updated.');
+      Alert.alert(it.mode.executedTitle, it.mode.executedBody);
     } catch (e) {
-      Alert.alert('Failed to run scene', e instanceof Error ? e.message : 'Please try again.');
+      Alert.alert(it.mode.runFailedTitle, e instanceof Error ? e.message : it.mode.runFailedBody);
     }
   };
 
   const handleSave = async () => {
     setError(null);
     if (!selectedGateway) {
-      setError('No gateway selected');
+      setError(it.sceneEditor.errNoGw);
       return;
     }
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('Please enter a scene name');
+      setError(it.sceneEditor.errName);
       return;
     }
     if (selectedDeviceIds.length === 0) {
-      setError('Please add at least one device');
+      setError(it.sceneEditor.errDevices);
       return;
     }
     for (const id of selectedDeviceIds) {
       if (!actions[id] || typeof actions[id].power !== 'boolean') {
-        setError('Please set an action for all selected devices');
+        setError(it.sceneEditor.errActions);
         return;
       }
     }
@@ -140,11 +131,11 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
     const hasScheduleDays = scheduleDays.length > 0;
     const hasScheduleTime = scheduleTime.trim().length > 0;
     if (hasScheduleDays !== hasScheduleTime) {
-      setError('To schedule, select days and a time');
+      setError(it.sceneEditor.errSchedulePartial);
       return;
     }
     if (hasScheduleTime && !isValidTime(scheduleTime.trim())) {
-      setError('Please enter time as HH:MM (24h)');
+      setError(it.sceneEditor.errTimeFormat);
       return;
     }
 
@@ -173,7 +164,7 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
       }
       navigation.goBack();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to save scene');
+      setError(e instanceof Error ? e.message : it.sceneEditor.errSave);
     } finally {
       setSaving(false);
     }
@@ -186,9 +177,9 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
           <View className="w-20 h-20 bg-gray-100 rounded-full justify-center items-center mb-4">
             <Ionicons name="settings-outline" size={40} color="#6B6B6B" />
           </View>
-          <Text className="text-lg font-semibold text-gray-900 mb-2">No gateway selected</Text>
+          <Text className="text-lg font-semibold text-gray-900 mb-2">{it.mode.noGwTitle}</Text>
           <Text className="text-base text-gray-600 text-center max-w-xs">
-            Select a gateway in the Gateway tab. Scenes are separate for each gateway.
+            {it.mode.noGwBody}
           </Text>
         </View>
       </ScrollView>
@@ -206,19 +197,21 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
           contentContainerStyle={{ padding: 24, paddingBottom: 40 }}
           keyboardShouldPersistTaps="handled"
         >
-          <Text className="text-sm text-gray-500 mb-2">Scene for: {selectedGateway.name}</Text>
+          <Text className="text-sm text-gray-500 mb-2">
+            {it.sceneEditor.forGateway(selectedGateway.name)}
+          </Text>
           <Input
-            label="Scene name"
-            placeholder="e.g. Evening mode"
+            label={it.sceneEditor.nameLabel}
+            placeholder={it.sceneEditor.namePh}
             value={name}
             onChangeText={setName}
             autoCapitalize="words"
           />
 
           <View className="mt-2">
-            <Text className="text-base font-semibold text-gray-900 mb-2">Devices</Text>
+            <Text className="text-base font-semibold text-gray-900 mb-2">{it.sceneEditor.devicesTitle}</Text>
             <Text className="text-sm text-gray-600 mb-3">
-              Add devices and define what should happen when this scene runs.
+              {it.sceneEditor.devicesHint}
             </Text>
             <TouchableOpacity
               onPress={() => setDevicePickerVisible(true)}
@@ -226,11 +219,11 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
               activeOpacity={0.8}
             >
               <Ionicons name="add-circle-outline" size={24} color="#6B6B6B" />
-              <Text className="text-base font-medium text-gray-600 ml-2">Add devices</Text>
+              <Text className="text-base font-medium text-gray-600 ml-2">{it.sceneEditor.addDevices}</Text>
               {selectedDeviceIds.length > 0 && (
                 <View className="ml-3 px-2 py-1 rounded-full bg-gray-100">
                   <Text className="text-xs font-semibold text-gray-700">
-                    {selectedDeviceIds.length} selected
+                    {it.sceneEditor.selected(selectedDeviceIds.length)}
                   </Text>
                 </View>
               )}
@@ -239,9 +232,9 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
 
           {selectedDeviceIds.length > 0 && (
             <View className="mt-6">
-              <Text className="text-base font-semibold text-gray-900 mb-2">Device actions</Text>
+              <Text className="text-base font-semibold text-gray-900 mb-2">{it.sceneEditor.actionsTitle}</Text>
               <Text className="text-sm text-gray-600 mb-3">
-                Choose ON/OFF for each selected device.
+                {it.sceneEditor.actionsHint}
               </Text>
               {selectedDeviceIds.map((id) => {
                 const d = devicesById[id];
@@ -255,7 +248,7 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
                     <View className="flex-1 mr-3">
                       <Text className="text-base font-medium text-gray-900">{d.name}</Text>
                       <Text className="text-xs text-gray-500" numberOfLines={1}>
-                        {power ? 'Will turn ON' : 'Will turn OFF'}
+                        {power ? it.sceneEditor.willOn : it.sceneEditor.willOff}
                       </Text>
                     </View>
                     <View className="flex-row items-center">
@@ -265,7 +258,7 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
                         activeOpacity={0.8}
                       >
                         <Text className={`text-xs font-semibold ${power ? 'text-green-700' : 'text-gray-600'}`}>
-                          ON
+                          {it.sceneEditor.on}
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
@@ -274,7 +267,7 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
                         activeOpacity={0.8}
                       >
                         <Text className={`text-xs font-semibold ${!power ? 'text-red-700' : 'text-gray-600'}`}>
-                          OFF
+                          {it.sceneEditor.off}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -285,12 +278,12 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
           )}
 
           <View className="mt-6">
-            <Text className="text-base font-semibold text-gray-900 mb-2">Schedule (optional)</Text>
+            <Text className="text-base font-semibold text-gray-900 mb-2">{it.sceneEditor.scheduleTitle}</Text>
             <Text className="text-sm text-gray-600 mb-3">
-              Select days and a time. You can still run the scene anytime.
+              {it.sceneEditor.scheduleHint}
             </Text>
             <View className="flex-row flex-wrap mb-3">
-              {WEEKDAYS.map((d) => {
+              {sceneEditorWeekdays.map((d) => {
                 const active = scheduleDays.includes(d.id);
                 return (
                   <TouchableOpacity
@@ -307,8 +300,8 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
               })}
             </View>
             <Input
-              label="Time (24h)"
-              placeholder="HH:MM"
+              label={it.sceneEditor.timeLabel}
+              placeholder={it.sceneEditor.timePh}
               value={scheduleTime}
               onChangeText={setScheduleTime}
               autoCapitalize="none"
@@ -327,7 +320,7 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
               activeOpacity={0.8}
             >
               <Text className="text-base font-semibold text-white">
-                {saving ? 'Saving…' : existingScene ? 'Save scene' : 'Create scene'}
+                {saving ? it.sceneEditor.saving : existingScene ? it.sceneEditor.saveExisting : it.sceneEditor.create}
               </Text>
             </TouchableOpacity>
             {selectedDeviceIds.length > 0 && (
@@ -336,7 +329,7 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
                 className="mt-3 h-14 rounded-xl border-2 border-gray-200 justify-center items-center"
                 activeOpacity={0.8}
               >
-                <Text className="text-base font-semibold text-gray-900">Run now</Text>
+                <Text className="text-base font-semibold text-gray-900">{it.sceneEditor.runNow}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -346,21 +339,21 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
       <Modal
         visible={devicePickerVisible}
         onClose={() => setDevicePickerVisible(false)}
-        title="Add devices"
+        title={it.sceneEditor.modalTitle}
         fullScreen
       >
         <ScrollView className="flex-1 px-6" contentContainerStyle={{ paddingBottom: 40 }}>
           <Text className="text-sm text-gray-600 mb-4">
-            Devices are grouped by area. Tap to select.
+            {it.sceneEditor.modalHint}
           </Text>
           {areas.length === 0 ? (
             <View className="items-center py-10">
               <View className="w-16 h-16 bg-gray-100 rounded-full justify-center items-center mb-3">
                 <Ionicons name="location-outline" size={34} color="#6B6B6B" />
               </View>
-              <Text className="text-lg font-semibold text-gray-900 mb-1">No areas yet</Text>
+              <Text className="text-lg font-semibold text-gray-900 mb-1">{it.sceneEditor.noAreasTitle}</Text>
               <Text className="text-sm text-gray-600 text-center max-w-xs">
-                Create areas and add devices first.
+                {it.sceneEditor.noAreasBody}
               </Text>
             </View>
           ) : (
@@ -370,7 +363,7 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
                 <View key={area.id} className="mb-6">
                   <Text className="text-sm font-semibold text-gray-900 mb-2">{area.name}</Text>
                   {areaDevices.length === 0 ? (
-                    <Text className="text-sm text-gray-500">No devices in this area</Text>
+                    <Text className="text-sm text-gray-500">{it.sceneEditor.noDevicesInArea}</Text>
                   ) : (
                     areaDevices.map((d) => {
                       const selected = selectedDeviceIds.includes(d.id);
@@ -409,7 +402,7 @@ const SceneEditorScreen: React.FC<SceneEditorScreenProps> = ({ navigation, route
             className="mt-2 bg-red-800 h-14 rounded-xl justify-center items-center"
             activeOpacity={0.8}
           >
-            <Text className="text-base font-semibold text-white">Done</Text>
+            <Text className="text-base font-semibold text-white">{it.sceneEditor.done}</Text>
           </TouchableOpacity>
         </ScrollView>
       </Modal>
