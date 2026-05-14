@@ -16,6 +16,7 @@ import {
 } from '../../services/huaweiSmartApi';
 import { colors, fontSize, fontFamily, spacing, borderRadius } from '../../theme';
 import { commonScreen } from '../../theme/commonScreenStyles';
+import { it } from '../../locale/it';
 
 type DeviceScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Device'>;
@@ -74,11 +75,11 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
   const handleToggleBulb = React.useCallback(
     async (deviceRecordId: string, nextIsOn: boolean, eleId?: string) => {
       if (!selectedGateway) {
-        Alert.alert('No gateway selected', 'Please select a gateway first.');
+        Alert.alert(it.device.noGw, it.device.noGwBody);
         return;
       }
       if (!eleId) {
-        Alert.alert('Missing device ID', 'This bulb cannot be controlled because device ID is missing.');
+        Alert.alert(it.device.missingIdTitle, it.device.missingIdBody);
         return;
       }
       if (updatingDeviceIdRef.current) return;
@@ -87,7 +88,7 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
       try {
         const creds = await getStoredHuaweiCredentials();
         if (!creds?.userName) {
-          throw new Error('User session not found. Please login again.');
+          throw new Error(it.device.sessionErr);
         }
 
         await controlHuaweiBulb({
@@ -102,8 +103,8 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
         await refreshGatewaySync();
       } catch (error) {
         Alert.alert(
-          'Control failed',
-          error instanceof Error ? error.message : 'Failed to control bulb.'
+          it.device.controlFailed,
+          error instanceof Error ? error.message : it.device.controlFailedBody
         );
       } finally {
         setUpdatingDeviceId(null);
@@ -138,7 +139,7 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
 
   return (
     <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollPad}>
-      <Text style={commonScreen.eyebrow}>Devices in</Text>
+      <Text style={commonScreen.eyebrow}>{it.device.eyebrow}</Text>
       <Text style={styles.areaTitle}>{areaName}</Text>
 
       {devices.length === 0 ? (
@@ -146,16 +147,16 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
           <View style={[commonScreen.emptyIcon, { marginTop: spacing.lg }]}>
             <Ionicons name="hardware-chip-outline" size={40} color={colors.primary} />
           </View>
-          <Text style={commonScreen.emptyTitle}>No devices yet</Text>
+          <Text style={commonScreen.emptyTitle}>{it.device.emptyTitle}</Text>
           <Text style={commonScreen.emptyBody}>
-            Add devices to this area: pick a type, then name it.
+            {it.device.emptyBody}
           </Text>
           <TouchableOpacity
             onPress={handleAddDevice}
             style={[commonScreen.primaryCta, { paddingHorizontal: spacing.xxl }]}
             activeOpacity={0.88}
           >
-            <Text style={commonScreen.primaryCtaText}>Add device</Text>
+            <Text style={commonScreen.primaryCtaText}>{it.device.addDevice}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -191,8 +192,8 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
                       <Text style={styles.deviceMeta} numberOfLines={2}>
                         {[
                           typeInfo?.name,
-                          d.factory ? `Factory: ${d.factory}` : undefined,
-                          d.deviceId ? `ID: ${d.deviceId}` : undefined,
+                          d.factory ? it.device.factory(d.factory) : undefined,
+                          d.deviceId ? it.device.id(d.deviceId) : undefined,
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -213,7 +214,7 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
                     disabled={updatingDeviceId === d.id}
                   >
                     <Text style={[styles.powerText, d.isOn ? styles.powerTextOn : styles.powerTextOff]}>
-                      {updatingDeviceId === d.id ? '…' : d.isOn ? 'ON' : 'OFF'}
+                      {updatingDeviceId === d.id ? '…' : d.isOn ? it.device.on : it.device.off}
                     </Text>
                   </TouchableOpacity>
                   <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
@@ -227,7 +228,7 @@ const DeviceScreen: React.FC<DeviceScreenProps> = ({ navigation, route }) => {
             activeOpacity={0.85}
           >
             <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
-            <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>Add device</Text>
+            <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>{it.device.addDevice}</Text>
           </TouchableOpacity>
         </>
       )}

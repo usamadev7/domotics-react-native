@@ -10,6 +10,7 @@ import {
   type DeviceCategory,
 } from '../../constants/deviceTypes';
 import { RootStackParamList } from '../../navigation/types';
+import { deviceCategoryLabel, it } from '../../locale/it';
 
 type SelectDeviceTypeScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'SelectDeviceType'>;
@@ -33,13 +34,15 @@ const SelectDeviceTypeScreen: React.FC<SelectDeviceTypeScreenProps> = ({ navigat
 
   return (
     <ScrollView className="flex-1 bg-gray-50" contentContainerStyle={{ paddingBottom: 32 }}>
-      <Text className="text-sm text-gray-500 px-5 pt-4 pb-2">Click to select the device</Text>
+      <Text className="text-sm text-gray-500 px-5 pt-4 pb-2">{it.devicePick.hint}</Text>
       {DEVICE_CATEGORIES.map((category) => {
         const types = getDeviceTypesByCategory(category);
         if (types.length === 0) return null;
         return (
           <View key={category} className="mb-6">
-            <Text className="text-base font-semibold text-[#A61E1D] px-5 py-2">{category}</Text>
+            <Text className="text-base font-semibold text-[#A61E1D] px-5 py-2">
+              {deviceCategoryLabel[category]}
+            </Text>
             <View className="flex-row flex-wrap px-3">
               {types.map((dt) => (
                 <TouchableOpacity

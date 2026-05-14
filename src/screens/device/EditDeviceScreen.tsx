@@ -8,6 +8,7 @@ import Dropdown from '../../components/ui/Dropdown';
 import { useDevices } from '../../contexts/DeviceContext';
 import { getDeviceTypeById } from '../../constants/deviceTypes';
 import { RootStackParamList } from '../../navigation/types';
+import { it } from '../../locale/it';
 
 type EditDeviceScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'EditDevice'>;
@@ -37,7 +38,7 @@ const EditDeviceScreen: React.FC<EditDeviceScreenProps> = ({ navigation, route }
 
   useEffect(() => {
     navigation.setOptions({
-      title: device ? `Edit ${device.name}` : 'Edit device',
+      title: device ? it.deviceForm.editTitle(device.name) : it.nav.editDevice,
     });
   }, [device, navigation]);
 
@@ -65,23 +66,23 @@ const EditDeviceScreen: React.FC<EditDeviceScreenProps> = ({ navigation, route }
   const handleSave = async () => {
     setError(null);
     if (!device) {
-      setError('Device not found.');
+      setError(it.deviceForm.notFound);
       return;
     }
 
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('Please enter a device name');
+      setError(it.deviceForm.errName);
       return;
     }
 
     const trimmedDeviceId = deviceId.trim();
     if (isBulb && !trimmedDeviceId) {
-      setError('Please enter a device id');
+      setError(it.deviceForm.errDeviceId);
       return;
     }
     if (isBulb && !factory.trim()) {
-      setError('Please select a factory');
+      setError(it.deviceForm.errFactory);
       return;
     }
 
@@ -95,7 +96,7 @@ const EditDeviceScreen: React.FC<EditDeviceScreenProps> = ({ navigation, route }
       if (navigation.canGoBack()) navigation.goBack();
       else navigation.navigate('Device', { areaId, areaName });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to save changes');
+      setError(e instanceof Error ? e.message : it.deviceForm.errSave);
     } finally {
       setSaving(false);
     }
@@ -110,16 +111,16 @@ const EditDeviceScreen: React.FC<EditDeviceScreenProps> = ({ navigation, route }
     return (
       <View className="flex-1 bg-white items-center justify-center px-6">
         <Ionicons name="alert-circle-outline" size={42} color="#9B9B9B" />
-        <Text className="text-lg font-semibold text-gray-900 mt-3">Device not found</Text>
+        <Text className="text-lg font-semibold text-gray-900 mt-3">{it.deviceForm.notFound}</Text>
         <Text className="text-base text-gray-600 mt-1 text-center">
-          This device may have been removed or the list is still loading.
+          {it.deviceForm.notFoundBody}
         </Text>
         <TouchableOpacity
           onPress={() => navigation.navigate('Device', { areaId, areaName })}
           className="mt-6 bg-red-800 h-12 rounded-xl justify-center items-center px-8"
           activeOpacity={0.8}
         >
-          <Text className="text-white font-semibold">Back to devices</Text>
+          <Text className="text-white font-semibold">{it.deviceForm.backToDevices}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -144,14 +145,14 @@ const EditDeviceScreen: React.FC<EditDeviceScreenProps> = ({ navigation, route }
             />
           </View>
           <Text className="text-lg font-semibold text-gray-900">
-            {typeInfo?.name ?? 'Device'}
+            {typeInfo?.name ?? it.deviceForm.typeFallback}
           </Text>
-          <Text className="text-sm text-gray-500 mt-1">Area: {areaName}</Text>
+          <Text className="text-sm text-gray-500 mt-1">{it.deviceForm.areaLine(areaName)}</Text>
         </View>
 
         <Input
-          label="Device name"
-          placeholder={isBulb ? 'e.g. Living room bulb' : 'e.g. Living room switch'}
+          label={it.deviceForm.nameLabel}
+          placeholder={isBulb ? it.deviceForm.bulbPh : it.deviceForm.otherPh}
           value={name}
           onChangeText={setName}
           autoCapitalize="words"
@@ -160,19 +161,19 @@ const EditDeviceScreen: React.FC<EditDeviceScreenProps> = ({ navigation, route }
         {isBulb && (
           <>
             <Input
-              label="Device id"
-              placeholder="e.g. 123456"
+              label={it.deviceForm.deviceId}
+              placeholder={it.deviceForm.deviceIdPh}
               value={deviceId}
               onChangeText={setDeviceId}
               autoCapitalize="none"
               autoCorrect={false}
             />
             <Dropdown
-              label="Factory"
+              label={it.deviceForm.factory}
               options={factoryOptions}
               value={factory}
               onValueChange={setFactory}
-              placeholder="Select factory"
+              placeholder={it.deviceForm.factoryPh}
             />
           </>
         )}
@@ -186,7 +187,7 @@ const EditDeviceScreen: React.FC<EditDeviceScreenProps> = ({ navigation, route }
           activeOpacity={0.8}
         >
           <Text className="text-base font-semibold text-white">
-            {saving ? 'Saving…' : 'Save changes'}
+            {saving ? it.deviceForm.saving : it.deviceForm.save}
           </Text>
         </TouchableOpacity>
       </ScrollView>

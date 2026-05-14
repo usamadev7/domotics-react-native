@@ -8,6 +8,7 @@ import Dropdown from '../../components/ui/Dropdown';
 import { useDevices } from '../../contexts/DeviceContext';
 import { getDeviceTypeById } from '../../constants/deviceTypes';
 import { RootStackParamList } from '../../navigation/types';
+import { it } from '../../locale/it';
 
 type AddDeviceFormScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AddDeviceForm'>;
@@ -51,16 +52,16 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
     setError(null);
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('Please enter a device name');
+      setError(it.deviceForm.errName);
       return;
     }
     const trimmedDeviceId = deviceId.trim();
     if (isBulb && !trimmedDeviceId) {
-      setError('Please enter a device id');
+      setError(it.deviceForm.errDeviceId);
       return;
     }
     if (isBulb && !factory.trim()) {
-      setError('Please select a factory');
+      setError(it.deviceForm.errFactory);
       return;
     }
     setLoading(true);
@@ -81,7 +82,7 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
         navigation.navigate('Device', { areaId, areaName });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to add device');
+      setError(e instanceof Error ? e.message : it.deviceForm.errAdd);
     } finally {
       setLoading(false);
     }
@@ -111,11 +112,11 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
             />
           </View>
           <Text className="text-lg font-semibold text-gray-900">{deviceTypeName}</Text>
-          <Text className="text-sm text-gray-500 mt-1">Add to: {areaName}</Text>
+          <Text className="text-sm text-gray-500 mt-1">{it.deviceForm.addTo(areaName)}</Text>
         </View>
         <Input
-          label="Device name"
-          placeholder={isBulb ? 'e.g. Living room bulb' : 'e.g. Living room switch'}
+          label={it.deviceForm.nameLabel}
+          placeholder={isBulb ? it.deviceForm.bulbPh : it.deviceForm.otherPh}
           value={name}
           onChangeText={setName}
           autoCapitalize="words"
@@ -123,19 +124,19 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
         {isBulb && (
           <>
             <Input
-              label="Device id"
-              placeholder="e.g. 123456"
+              label={it.deviceForm.deviceId}
+              placeholder={it.deviceForm.deviceIdPh}
               value={deviceId}
               onChangeText={setDeviceId}
               autoCapitalize="none"
               autoCorrect={false}
             />
             <Dropdown
-              label="Factory"
+              label={it.deviceForm.factory}
               options={factoryOptions}
               value={factory}
               onValueChange={setFactory}
-              placeholder="Select factory"
+              placeholder={it.deviceForm.factoryPh}
             />
           </>
         )}
@@ -147,7 +148,7 @@ const AddDeviceFormScreen: React.FC<AddDeviceFormScreenProps> = ({ navigation, r
           activeOpacity={0.8}
         >
           <Text className="text-base font-semibold text-white">
-            {loading ? 'Adding…' : 'Add device'}
+            {loading ? it.deviceForm.adding : it.deviceForm.submitAdd}
           </Text>
         </TouchableOpacity>
       </ScrollView>
