@@ -15,6 +15,7 @@ import { RootStackParamList } from '../navigation/types';
 import { storage } from '../utils/storage';
 import { colors, Shadows } from '../theme';
 import { AGENT_AVATAR_STORAGE_KEY, AGENT_AVATAR_PREVIEW_GIF } from '../constants/agentAvatar';
+import { it } from '../locale/it';
 
 type AvatarSettingsScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AvatarSettings'>;
@@ -30,12 +31,12 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
   const avatars = [
     {
       id: 'male',
-      label: 'Male Agent',
+      label: it.agentGender.male,
       gifUrl: AGENT_AVATAR_PREVIEW_GIF.male,
     },
     {
       id: 'female',
-      label: 'Female Agent',
+      label: it.agentGender.female,
       gifUrl: AGENT_AVATAR_PREVIEW_GIF.female,
     },
   ];
@@ -92,8 +93,8 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
       <View className="px-6 py-8">
         {/* Header */}
         <View className="mb-8">
-          <Text className="text-3xl font-semibold text-gray-900 mb-2">Your Avatar</Text>
-          <Text className="text-base text-gray-600">Swipe to choose your agent's avatar</Text>
+          <Text className="text-3xl font-semibold text-gray-900 mb-2">{it.avatarSettings.title}</Text>
+          <Text className="text-base text-gray-600">{it.avatarSettings.subtitle}</Text>
         </View>
 
         {/* Swipeable Cards Container */}
@@ -143,7 +144,7 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
                 {/* Agent Name - Futuristic Style */}
                 <View className="mt-6 items-center">
                   <Text className="text-3xl font-semibold text-gray-900 tracking-wide">
-                    {avatar.id === 'male' ? 'Male' : 'Female'}
+                    {avatar.id === 'male' ? it.avatarSettings.male : it.avatarSettings.female}
                   </Text>
                 </View>
               </View>
@@ -169,7 +170,7 @@ const AvatarSettingsScreen: React.FC<AvatarSettingsScreenProps> = ({ navigation 
           onPress={handleSave}
           activeOpacity={0.8}
         >
-          <Text className="text-base font-semibold text-white">Save</Text>
+          <Text className="text-base font-semibold text-white">{it.avatarSettings.save}</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>
