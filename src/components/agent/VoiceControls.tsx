@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { it } from '../../locale/it';
 
 export type VoiceControlState = 'idle' | 'listening' | 'speaking' | 'error';
 
@@ -22,7 +23,7 @@ const VoiceControls: React.FC<VoiceControlsProps> = ({
       {state === 'error' && (
         <>
           <Text className="text-base font-medium mb-4 text-center px-2" style={{ color: '#D32F2F' }}>
-            {error || 'Error occurred'}
+            {error || it.voiceControls.errorGeneric}
           </Text>
           {onRetry && (
             <TouchableOpacity
@@ -31,7 +32,7 @@ const VoiceControls: React.FC<VoiceControlsProps> = ({
               activeOpacity={0.8}
             >
               <Ionicons name="refresh" size={20} color="#FFFFFF" />
-              <Text className="text-white font-semibold ml-2">Retry</Text>
+              <Text className="text-white font-semibold ml-2">{it.voiceControls.retry}</Text>
             </TouchableOpacity>
           )}
         </>
@@ -44,7 +45,7 @@ const VoiceControls: React.FC<VoiceControlsProps> = ({
           activeOpacity={0.8}
         >
           <Ionicons name="stop" size={20} color="#FFFFFF" />
-          <Text className="text-white font-semibold ml-2">Stop</Text>
+          <Text className="text-white font-semibold ml-2">{it.voiceControls.stop}</Text>
         </TouchableOpacity>
       )}
     </View>

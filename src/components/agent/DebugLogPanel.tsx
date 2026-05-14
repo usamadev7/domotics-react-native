@@ -1,8 +1,9 @@
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { it } from '../../locale/it';
 
 export default function DebugLogPanel({
-  title = 'Debug',
+  title = it.agentSession.debugTitle,
   lines,
 }: {
   title?: string;
@@ -18,7 +19,7 @@ export default function DebugLogPanel({
         contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 8 }}
       >
         {lines.length === 0 ? (
-          <Text className="text-xs text-gray-500">No logs yet…</Text>
+          <Text className="text-xs text-gray-500">{it.debugLog.noLogs}</Text>
         ) : (
           lines.map((l, idx) => (
             <Text key={`${idx}-${l}`} className="text-[11px] text-gray-800">

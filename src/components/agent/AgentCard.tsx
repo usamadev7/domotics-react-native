@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../../theme';
+import { it } from '../../locale/it';
 
 interface AgentCardProps {
   agentName?: string;
@@ -10,8 +11,8 @@ interface AgentCardProps {
 }
 
 const AgentCard: React.FC<AgentCardProps> = ({
-  agentName = 'Hygiene Agent',
-  helperText = 'Get help with your smart home hygiene tasks',
+  agentName = it.agentCard.name,
+  helperText = it.agentCard.helper,
   onInteract,
 }) => {
   return (
@@ -39,7 +40,7 @@ const AgentCard: React.FC<AgentCardProps> = ({
         >
           <View style={styles.ctaInner}>
             <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.white} />
-            <Text style={styles.ctaText}>Talk to agent</Text>
+            <Text style={styles.ctaText}>{it.agentCard.talkToAgent}</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </View>
         </TouchableOpacity>
