@@ -4,23 +4,23 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Dropdown, Button } from '../../components/ui';
 import { colors, spacing, borderRadius, fontSize, fontFamily } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
+import { it } from '../../locale/it';
 
 type HygieneAgentSettingsScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'HygieneAgentSettings'>;
 };
-
-const GENDER_OPTIONS = [
-  { label: 'Male', value: 'male' },
-  { label: 'Female', value: 'female' },
-];
 
 const HygieneAgentSettingsScreen: React.FC<HygieneAgentSettingsScreenProps> = ({
   navigation,
 }) => {
   const [gender, setGender] = useState('male');
 
+  const genderOptions = [
+    { label: it.agentGender.male, value: 'male' },
+    { label: it.agentGender.female, value: 'female' },
+  ];
+
   const handleSave = () => {
-    // UI only - no functionality
     console.log('Save pressed');
     navigation.goBack();
   };
@@ -28,21 +28,21 @@ const HygieneAgentSettingsScreen: React.FC<HygieneAgentSettingsScreenProps> = ({
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Agent Configuration</Text>
+        <Text style={styles.sectionTitle}>{it.hygieneSettings.sectionTitle}</Text>
         <Text style={styles.sectionDescription}>
-          Choose the voice and personality for your Hygiene Agent
+          {it.hygieneSettings.sectionDescription}
         </Text>
 
         <Dropdown
-          label="Agent Gender"
-          options={GENDER_OPTIONS}
+          label={it.hygieneSettings.genderLabel}
+          options={genderOptions}
           value={gender}
           onValueChange={setGender}
-          placeholder="Select gender"
+          placeholder={it.hygieneSettings.genderPh}
         />
       </View>
 
-      <Button title="Save" onPress={handleSave} style={styles.saveButton} />
+      <Button title={it.avatarSettings.save} onPress={handleSave} style={styles.saveButton} />
     </ScrollView>
   );
 };

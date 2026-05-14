@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, spacing, borderRadius, fontSize, fontFamily } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
+import { it } from '../../locale/it';
 
 type HygieneAgentOverviewScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'HygieneAgentOverview'>;
@@ -14,11 +15,11 @@ const HygieneAgentOverviewScreen: React.FC<HygieneAgentOverviewScreenProps> = ({
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
       <View style={styles.header}>
-        <Text style={styles.title}>Hygiene Agent</Text>
+        <Text style={styles.title}>{it.hygieneOverview.title}</Text>
         <View style={styles.headerRight}>
           <View style={[styles.badge, isConfigured && styles.badgeConfigured]}>
             <Text style={[styles.badgeText, isConfigured && styles.badgeTextConfigured]}>
-              {isConfigured ? 'Configured' : 'Not Configured'}
+              {isConfigured ? it.hygieneOverview.configured : it.hygieneOverview.notConfigured}
             </Text>
           </View>
           <TouchableOpacity
@@ -32,11 +33,9 @@ const HygieneAgentOverviewScreen: React.FC<HygieneAgentOverviewScreenProps> = ({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.agentName}>Hygiene Agent</Text>
+        <Text style={styles.agentName}>{it.hygieneOverview.cardName}</Text>
         <Text style={styles.description}>
-          Your smart home AI assistant that helps maintain a clean and healthy living environment.
-          Configure your agent to automatically manage lights, AC, air quality, and more based on
-          your preferences and hygiene standards.
+          {it.hygieneOverview.description}
         </Text>
       </View>
 
@@ -47,7 +46,7 @@ const HygieneAgentOverviewScreen: React.FC<HygieneAgentOverviewScreenProps> = ({
             onPress={() => navigation.navigate('TestHygieneAgent')}
             activeOpacity={0.7}
           >
-            <Text style={styles.testButtonText}>Test Agent</Text>
+            <Text style={styles.testButtonText}>{it.hygieneOverview.test}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -119,7 +118,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   agentName: {
-    fontSize: fontSize.xxl,
+    fontSize: fontSize.xl,
     fontFamily: fontFamily.semibold,
     color: colors.textPrimary,
     marginBottom: spacing.md,
@@ -131,21 +130,19 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   actions: {
-    marginTop: spacing.md,
+    gap: spacing.md,
   },
   testButton: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
+    backgroundColor: colors.primary,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
+    borderRadius: borderRadius.md,
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.border,
   },
   testButtonText: {
     fontSize: fontSize.base,
     fontFamily: fontFamily.semibold,
-    color: colors.textPrimary,
+    color: colors.white,
   },
 });
 

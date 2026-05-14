@@ -1,18 +1,30 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { colors, spacing, borderRadius, fontSize, fontFamily } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
+import { it } from '../../locale/it';
 
 type TestHygieneAgentScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'TestHygieneAgent'>;
 };
 
-const TestHygieneAgentScreen: React.FC<TestHygieneAgentScreenProps> = ({ navigation }) => {
+const TestHygieneAgentScreen: React.FC<TestHygieneAgentScreenProps> = () => {
+  const mockResponses = useMemo(
+    () => [
+      it.hygieneTest.mock1,
+      it.hygieneTest.mock2,
+      it.hygieneTest.mock3,
+      it.hygieneTest.mock4,
+      it.hygieneTest.mock5,
+    ],
+    []
+  );
+
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState<Array<{ text: string; isUser: boolean }>>([
     {
-      text: 'Hello! I\'m your Hygiene Agent. I can help you maintain a clean and healthy home environment. What would you like me to do?',
+      text: it.hygieneTest.welcome,
       isUser: false,
     },
   ]);
@@ -20,21 +32,11 @@ const TestHygieneAgentScreen: React.FC<TestHygieneAgentScreenProps> = ({ navigat
   const handleSend = () => {
     if (!message.trim()) return;
 
-    // Add user message
     const userMessage = { text: message, isUser: true };
     setMessages((prev) => [...prev, userMessage]);
 
-    // Add mock agent response
     setTimeout(() => {
-      const mockResponses = [
-        'I understand you want to improve air quality. I\'ll turn on the AC and open the curtains to let in fresh air.',
-        'I\'ve adjusted the lighting to create a more comfortable environment. The lights are now set to 70% brightness.',
-        'I\'ve scheduled a cleaning reminder for tomorrow at 10 AM. Would you like me to adjust the time?',
-        'The current temperature is 22°C. I can adjust it if you\'d like. What temperature would you prefer?',
-        'I\'ve activated the "Fresh Air" scene. The AC is now on, curtains are open, and the fan is running at low speed.',
-      ];
-      const randomResponse =
-        mockResponses[Math.floor(Math.random() * mockResponses.length)];
+      const randomResponse = mockResponses[Math.floor(Math.random() * mockResponses.length)];
       setMessages((prev) => [...prev, { text: randomResponse, isUser: false }]);
     }, 500);
 
@@ -59,7 +61,7 @@ const TestHygieneAgentScreen: React.FC<TestHygieneAgentScreenProps> = ({ navigat
       <View style={styles.inputContainer}>
         <TextInput
           style={styles.input}
-          placeholder="Ask your Hygiene agent..."
+          placeholder={it.hygieneTest.placeholder}
           placeholderTextColor={colors.textTertiary}
           value={message}
           onChangeText={setMessage}
@@ -72,7 +74,7 @@ const TestHygieneAgentScreen: React.FC<TestHygieneAgentScreenProps> = ({ navigat
           disabled={!message.trim()}
           activeOpacity={0.7}
         >
-          <Text style={styles.sendButtonText}>Send</Text>
+          <Text style={styles.sendButtonText}>{it.hygieneTest.send}</Text>
         </TouchableOpacity>
       </View>
     </View>

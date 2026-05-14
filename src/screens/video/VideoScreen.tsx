@@ -9,6 +9,7 @@ import Sidebar from '../../components/ui/Sidebar';
 import { RootStackParamList, TabParamList } from '../../navigation/types';
 import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../../theme';
 import { commonScreen } from '../../theme/commonScreenStyles';
+import { it } from '../../locale/it';
 
 type VideoScreenProps = {
   navigation: CompositeNavigationProp<
@@ -25,7 +26,7 @@ const VideoScreen: React.FC<VideoScreenProps> = ({ navigation }) => {
   const sidebarOptions = [
     {
       id: 'avatar',
-      label: 'Your Avatar',
+      label: it.nav.yourAvatar,
       icon: '👤',
       onPress: () => navigation.navigate('AvatarSettings'),
     },
@@ -52,29 +53,29 @@ const VideoScreen: React.FC<VideoScreenProps> = ({ navigation }) => {
           <View style={styles.heroIcon}>
             <Ionicons name="videocam" size={36} color={colors.primary} />
           </View>
-          <Text style={styles.heroTitle}>Video access</Text>
+          <Text style={styles.heroTitle}>{it.video.title}</Text>
           <Text style={styles.heroBody}>
-            Connect your Mydomotics camera with your key and camera ID.
+            {it.video.body}
           </Text>
         </View>
 
         <View style={styles.panel}>
           <SecureInput
-            label="Mydomotics key"
+            label={it.video.keyLabel}
             value={mydomoticsKey}
             onChangeText={setMydomoticsKey}
-            placeholder="Enter your key"
+            placeholder={it.video.keyPh}
           />
           <SecureInput
-            label="Camera ID"
+            label={it.video.camLabel}
             value={mydomoticsCamId}
             onChangeText={setMydomoticsCamId}
-            placeholder="Enter camera ID"
+            placeholder={it.video.camPh}
           />
           <TouchableOpacity style={styles.accessBtn} activeOpacity={0.88}>
             <View style={styles.accessInner}>
               <Ionicons name="play" size={20} color={colors.white} />
-              <Text style={styles.accessText}>Access camera</Text>
+              <Text style={styles.accessText}>{it.video.access}</Text>
             </View>
           </TouchableOpacity>
         </View>

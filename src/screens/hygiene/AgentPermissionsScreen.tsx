@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Toggle, Button } from '../../components/ui';
 import { colors, spacing, borderRadius, fontSize, fontFamily } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
+import { it } from '../../locale/it';
 
 type AgentPermissionsScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AgentPermissions'>;
@@ -15,17 +16,28 @@ interface Permission {
   description?: string;
 }
 
-const PERMISSIONS: Permission[] = [
-  { id: 'lights', label: 'Lights', description: 'Control room and area lighting' },
-  { id: 'ac', label: 'AC', description: 'Adjust air conditioning and temperature' },
-  { id: 'tv', label: 'TV', description: 'Control television and media devices' },
-  { id: 'curtains', label: 'Curtains', description: 'Open and close window curtains' },
-  { id: 'fans', label: 'Fans', description: 'Control ceiling and standing fans' },
-  { id: 'scenes', label: 'Scenes', description: 'Activate and manage home scenes' },
-  { id: 'scheduling', label: 'Scheduling', description: 'Create and manage automated schedules' },
-];
-
 const AgentPermissionsScreen: React.FC<AgentPermissionsScreenProps> = ({ navigation }) => {
+  const PERMISSIONS: Permission[] = useMemo(
+    () => [
+      { id: 'lights', label: it.hygienePermissions.lights, description: it.hygienePermissions.lightsDesc },
+      { id: 'ac', label: it.hygienePermissions.ac, description: it.hygienePermissions.acDesc },
+      { id: 'tv', label: it.hygienePermissions.tv, description: it.hygienePermissions.tvDesc },
+      {
+        id: 'curtains',
+        label: it.hygienePermissions.curtains,
+        description: it.hygienePermissions.curtainsDesc,
+      },
+      { id: 'fans', label: it.hygienePermissions.fans, description: it.hygienePermissions.fansDesc },
+      { id: 'scenes', label: it.hygienePermissions.scenes, description: it.hygienePermissions.scenesDesc },
+      {
+        id: 'scheduling',
+        label: it.hygienePermissions.scheduling,
+        description: it.hygienePermissions.schedulingDesc,
+      },
+    ],
+    []
+  );
+
   const [permissions, setPermissions] = useState<Record<string, boolean>>({
     lights: true,
     ac: true,
@@ -44,7 +56,6 @@ const AgentPermissionsScreen: React.FC<AgentPermissionsScreenProps> = ({ navigat
   };
 
   const handleSave = () => {
-    // UI only - no functionality
     console.log('Permissions saved');
     navigation.navigate('TestHygieneAgent');
   };
@@ -52,9 +63,9 @@ const AgentPermissionsScreen: React.FC<AgentPermissionsScreenProps> = ({ navigat
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
       <View style={styles.header}>
-        <Text style={styles.title}>Agent Permissions</Text>
+        <Text style={styles.title}>{it.hygienePermissions.title}</Text>
         <Text style={styles.subtitle}>
-          Select which devices and features your Hygiene Agent can control
+          {it.hygienePermissions.subtitle}
         </Text>
       </View>
 
@@ -74,7 +85,7 @@ const AgentPermissionsScreen: React.FC<AgentPermissionsScreenProps> = ({ navigat
         ))}
       </View>
 
-      <Button title="Save & Test Agent" onPress={handleSave} style={styles.saveButton} />
+      <Button title={it.hygienePermissions.saveTest} onPress={handleSave} style={styles.saveButton} />
     </ScrollView>
   );
 };

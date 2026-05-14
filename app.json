@@ -2,7 +2,7 @@
   "expo": {
     "name": "domotics-react-app",
     "slug": "domotics-react-app",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -29,7 +29,8 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.mdaiapp.domoticsapp"
+      "versionCode": 2,
+      "package": "com.mdappai2.domoticsapp"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -73,7 +74,8 @@
         }
       },
       "bitcode": false,
-      "bundleIdentifier": "com.mdaiapp.domoticsapp"
+      "buildNumber": "2",
+      "bundleIdentifier": "com.mdappai2.domoticsapp"
     }
   }
 }
