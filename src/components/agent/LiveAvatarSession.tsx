@@ -28,6 +28,7 @@ import {
   type SmartHomeContext,
 } from '../../services/openaiSmartHome';
 import { useAvatarSmartHomeTranscript } from '../../hooks/useAvatarSmartHomeHandler';
+import { it } from '../../locale/it';
 
 interface LiveAvatarSessionProps {
   gender: AgentGender;
@@ -133,9 +134,9 @@ const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({
       setIsInitialized(true);
       addDebugLine('[liveavatar] session initialized');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to initialize';
-      setError(msg);
-      addDebugLine(`[liveavatar] init error: ${msg}`);
+      const detail = err instanceof Error ? err.message : String(err);
+      setError(it.agentSession.initFailed);
+      addDebugLine(`[liveavatar] init error: ${detail}`);
     }
   }, [gender, liveAvatar.connect, addDebugLine]);
 
@@ -163,17 +164,19 @@ const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({
     return (
       <View className="flex-1 justify-center items-center px-6">
         <ActivityIndicator size="large" color="#A61E1D" />
-        <Text className="text-lg text-gray-900 mt-4 font-medium">Connecting to LiveAvatar...</Text>
-        <Text className="text-sm text-gray-500 mt-2">This may take a few seconds</Text>
+        <Text className="text-lg text-gray-900 mt-4 font-medium">{it.agentSession.connectLiveAvatar}</Text>
+        <Text className="text-sm text-gray-500 mt-2">{it.agentSession.waitSeconds}</Text>
         <TouchableOpacity
           onPress={() => setShowDebug((v) => !v)}
           className="mt-6 px-3 py-1.5 rounded-full bg-gray-100"
         >
-          <Text className="text-xs text-gray-500">{showDebug ? 'Hide logs' : 'Show logs'}</Text>
+          <Text className="text-xs text-gray-500">
+            {showDebug ? it.agentSession.hideLogs : it.agentSession.showLogs}
+          </Text>
         </TouchableOpacity>
         {showDebug && (
           <View className="w-full mt-4 max-h-40">
-            <DebugLogPanel title="Debug" lines={debugLines} />
+            <DebugLogPanel lines={debugLines} />
           </View>
         )}
       </View>
@@ -215,12 +218,14 @@ const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({
               className="px-3 py-1.5 rounded-full bg-gray-100"
               activeOpacity={0.8}
             >
-              <Text className="text-xs text-gray-500">{showDebug ? 'Hide logs' : 'Show logs'}</Text>
+              <Text className="text-xs text-gray-500">
+                {showDebug ? it.agentSession.hideLogs : it.agentSession.showLogs}
+              </Text>
             </TouchableOpacity>
           </View>
           {showDebug && (
             <View className="max-h-32">
-              <DebugLogPanel title="Debug" lines={debugLines} />
+              <DebugLogPanel lines={debugLines} />
             </View>
           )}
         </View>
@@ -234,7 +239,7 @@ const LiveAvatarSession: React.FC<LiveAvatarSessionProps> = ({
         <Text className="text-4xl">{gender === 'male' ? '👨' : '👩'}</Text>
       </View>
       <Text className="text-lg font-semibold text-gray-900 mb-1">
-        {gender === 'male' ? 'Male Agent' : 'Female Agent'}
+        {gender === 'male' ? it.agentSession.maleAgent : it.agentSession.femaleAgent}
       </Text>
       {error && (
         <Text className="text-sm text-red-600 text-center px-4 mb-4">{error}</Text>
