@@ -15,6 +15,7 @@ import AgentCard from '../components/agent/AgentCard';
 import AgentInteractionModal from '../components/agent/AgentInteractionModal';
 import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../theme';
 import { RootStackParamList, TabParamList } from '../navigation/types';
+import { it } from '../locale/it';
 
 type HomeScreenProps = {
   navigation: CompositeNavigationProp<
@@ -31,7 +32,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const sidebarOptions = [
     {
       id: 'avatar',
-      label: 'Your Avatar',
+      label: it.nav.yourAvatar,
       icon: '👤',
       onPress: () => navigation.navigate('AvatarSettings'),
     },
@@ -63,16 +64,16 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.hero}>
-          <Text style={styles.heroEyebrow}>Smart home</Text>
-          <Text style={styles.heroTitle}>Welcome home</Text>
+          <Text style={styles.heroEyebrow}>{it.home.eyebrow}</Text>
+          <Text style={styles.heroTitle}>{it.home.title}</Text>
           <Text style={styles.heroSubtitle}>
-            Your AI assistant and devices in one place
+            {it.home.subtitle}
           </Text>
         </View>
 
         <AgentCard
-          agentName="Hygiene Agent"
-          helperText="Voice control for lights, scenes, and home status"
+          agentName={it.home.agentName}
+          helperText={it.home.helper}
           onInteract={() => {
             setWelcomeOnConnect(false);
             setModalVisible(true);
@@ -92,7 +93,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           setModalVisible(false);
           setWelcomeOnConnect(false);
         }}
-        agentName="Hygiene Agent"
+        agentName={it.home.agentName}
         welcomeOnConnect={welcomeOnConnect}
       />
     </>
