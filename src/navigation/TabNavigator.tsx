@@ -10,6 +10,7 @@ import { ModeScreen } from '../screens/mode';
 import { VideoScreen } from '../screens/video';
 import { TabParamList } from './types';
 import { colors, fontFamily, Shadows } from '../theme';
+import { it } from '../locale/it';
 
 const Tab = createBottomTabNavigator<TabParamList>();
 
@@ -59,7 +60,7 @@ const TabNavigator = () => {
         name="Home"
         component={HomeScreen}
         options={{
-          title: 'Home',
+          title: it.nav.home,
           tabBarIcon: ({ color, size, focused }) => (
             <View
               style={{
@@ -80,7 +81,7 @@ const TabNavigator = () => {
         name="Gateway"
         component={GatewayScreen}
         options={{
-          title: 'Gateway',
+          title: it.nav.tabGateway,
           tabBarIcon: ({ color, size, focused }) => (
             <View
               style={{
@@ -101,7 +102,7 @@ const TabNavigator = () => {
         name="Area"
         component={AreaScreen}
         options={{
-          title: 'Area',
+          title: it.nav.tabArea,
           tabBarIcon: ({ color, size, focused }) => (
             <View
               style={{
@@ -122,7 +123,7 @@ const TabNavigator = () => {
         name="Mode"
         component={ModeScreen}
         options={{
-          title: 'Mode',
+          title: it.nav.tabMode,
           tabBarIcon: ({ color, size, focused }) => (
             <View
               style={{
@@ -147,7 +148,7 @@ const TabNavigator = () => {
         name="Video"
         component={VideoScreen}
         options={{
-          title: 'Video',
+          title: it.nav.tabVideo,
           tabBarIcon: ({ color, size, focused }) => (
             <View
               style={{

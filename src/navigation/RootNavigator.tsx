@@ -18,6 +18,7 @@ import TabNavigator from './TabNavigator';
 import { RootStackParamList } from './types';
 import { colors, fontFamily } from '../theme';
 import { useAuth } from '../contexts/AuthContext';
+import { it } from '../locale/it';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -59,58 +60,58 @@ const RootNavigator = () => {
               name="Home"
               component={HomeScreen}
               options={{
-                title: 'Home',
+                title: it.nav.home,
               }}
             />
             <Stack.Screen
               name="HygieneAgentOverview"
               component={HygieneAgentOverviewScreen}
               options={{
-                title: 'Hygiene Agent',
+                title: it.nav.hygieneAgent,
               }}
             />
             <Stack.Screen
               name="HygieneAgentSettings"
               component={HygieneAgentSettingsScreen}
               options={{
-                title: 'Agent Settings',
+                title: it.nav.agentSettings,
               }}
             />
             <Stack.Screen
               name="AgentPermissions"
               component={AgentPermissionsScreen}
               options={{
-                title: 'Permissions',
+                title: it.nav.permissions,
               }}
             />
             <Stack.Screen
               name="TestHygieneAgent"
               component={TestHygieneAgentScreen}
               options={{
-                title: 'Test Agent',
+                title: it.nav.testAgent,
               }}
             />
             <Stack.Screen
               name="AvatarSettings"
               component={AvatarSettingsScreen}
               options={{
-                title: 'Your Avatar',
+                title: it.nav.yourAvatar,
               }}
             />
             <Stack.Screen
               name="AddGateway"
               component={AddGatewayScreen}
               options={{
-                title: 'Add Gateway',
-                headerBackTitle: 'Back',
+                title: it.nav.addGateway,
+                headerBackTitle: it.nav.back,
               }}
             />
             <Stack.Screen
               name="AddArea"
               component={AddAreaScreen}
               options={{
-                title: 'Add Area',
-                headerBackTitle: 'Back',
+                title: it.nav.addArea,
+                headerBackTitle: it.nav.back,
               }}
             />
             <Stack.Screen
@@ -118,23 +119,23 @@ const RootNavigator = () => {
               component={DeviceScreen}
               options={({ route }) => ({
                 title: route.params.areaName,
-                headerBackTitle: 'Back',
+                headerBackTitle: it.nav.back,
               })}
             />
             <Stack.Screen
               name="EditDevice"
               component={EditDeviceScreen}
               options={{
-                title: 'Edit device',
-                headerBackTitle: 'Back',
+                title: it.nav.editDevice,
+                headerBackTitle: it.nav.back,
               }}
             />
             <Stack.Screen
               name="SelectDeviceType"
               component={SelectDeviceTypeScreen}
               options={{
-                title: 'Add device',
-                headerBackTitle: 'Back',
+                title: it.nav.addDevice,
+                headerBackTitle: it.nav.back,
               }}
             />
             <Stack.Screen
@@ -142,15 +143,15 @@ const RootNavigator = () => {
               component={AddDeviceFormScreen}
               options={({ route }) => ({
                 title: route.params.deviceTypeName,
-                headerBackTitle: 'Back',
+                headerBackTitle: it.nav.back,
               })}
             />
             <Stack.Screen
               name="SceneEditor"
               component={SceneEditorScreen}
               options={{
-                title: 'Scene',
-                headerBackTitle: 'Back',
+                title: it.nav.scene,
+                headerBackTitle: it.nav.back,
               }}
             />
           </>
@@ -175,7 +176,7 @@ const RootNavigator = () => {
               component={ForgotPasswordScreen}
               options={{
                 title: '',
-                headerBackTitle: 'Back',
+                headerBackTitle: it.nav.back,
               }}
             />
             <Stack.Screen
