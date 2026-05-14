@@ -12,22 +12,13 @@ import { useDevices } from '../../contexts/DeviceContext';
 import { getStoredHuaweiCredentials, runSceneWithHuaweiSync } from '../../services/huaweiSmartApi';
 import { colors, fontSize, fontFamily, spacing, borderRadius, Shadows } from '../../theme';
 import { commonScreen } from '../../theme/commonScreenStyles';
+import { it, weekdayShortIt } from '../../locale/it';
 
 type ModeScreenProps = {
   navigation: CompositeNavigationProp<
     BottomTabNavigationProp<TabParamList, 'Mode'>,
     NativeStackNavigationProp<RootStackParamList>
   >;
-};
-
-const dayLabel: Record<string, string> = {
-  mon: 'Mon',
-  tue: 'Tue',
-  wed: 'Wed',
-  thu: 'Thu',
-  fri: 'Fri',
-  sat: 'Sat',
-  sun: 'Sun',
 };
 
 const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
@@ -40,7 +31,7 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
   const sidebarOptions = [
     {
       id: 'avatar',
-      label: 'Your Avatar',
+      label: it.nav.yourAvatar,
       icon: '👤',
       onPress: () => navigation.navigate('AvatarSettings'),
     },
@@ -63,8 +54,8 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
   const scenes = selectedGateway ? getScenesByGatewayId(selectedGateway.id) : [];
 
   const formatSchedule = (schedule?: { days: string[]; time: string }) => {
-    if (!schedule || !schedule.days?.length || !schedule.time) return 'No schedule';
-    const labels = schedule.days.map((d) => dayLabel[d] ?? d).join(', ');
+    if (!schedule || !schedule.days?.length || !schedule.time) return it.mode.noSchedule;
+    const labels = schedule.days.map((d) => weekdayShortIt[d] ?? d).join(', ');
     return `${labels} · ${schedule.time}`;
   };
 
@@ -88,9 +79,9 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
         selectedGateway,
         getCredentials: getStoredHuaweiCredentials,
       });
-      Alert.alert('Scene executed', 'Devices were updated.');
+      Alert.alert(it.mode.executedTitle, it.mode.executedBody);
     } catch (_) {
-      Alert.alert('Failed to run scene', 'Please try again.');
+      Alert.alert(it.mode.runFailedTitle, it.mode.runFailedBody);
     }
   };
 
@@ -102,9 +93,9 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
             <View style={commonScreen.emptyIcon}>
               <Ionicons name="color-wand-outline" size={40} color={colors.primary} />
             </View>
-            <Text style={commonScreen.emptyTitle}>No gateway selected</Text>
+            <Text style={commonScreen.emptyTitle}>{it.mode.noGwTitle}</Text>
             <Text style={commonScreen.emptyBody}>
-              Select a gateway in the Gateway tab. Scenes are separate for each gateway.
+              {it.mode.noGwBody}
             </Text>
           </View>
         </ScrollView>
@@ -122,22 +113,22 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
       <>
         <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollCenter}>
           <Text style={[commonScreen.eyebrow, { alignSelf: 'center' }]}>
-            Gateway · {selectedGateway.name}
+            {it.area.gwLabel} · {selectedGateway.name}
           </Text>
           <View style={commonScreen.emptyWrap}>
             <View style={commonScreen.emptyIcon}>
               <Ionicons name="color-wand-outline" size={40} color={colors.primary} />
             </View>
-            <Text style={commonScreen.emptyTitle}>No scenes yet</Text>
+            <Text style={commonScreen.emptyTitle}>{it.mode.emptyTitle}</Text>
             <Text style={commonScreen.emptyBody}>
-              Combine device actions into one-tap scenes for this gateway.
+              {it.mode.emptyBody}
             </Text>
             <TouchableOpacity
               onPress={handleAddScene}
               style={[commonScreen.primaryCta, commonScreen.primaryCtaWide]}
               activeOpacity={0.88}
             >
-              <Text style={commonScreen.primaryCtaText}>Create scene</Text>
+              <Text style={commonScreen.primaryCtaText}>{it.mode.createScene}</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -153,10 +144,12 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
   return (
     <>
       <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollPad}>
-        <Text style={commonScreen.eyebrow}>Gateway · {selectedGateway.name}</Text>
-        <Text style={commonScreen.sectionTitle}>Scenes</Text>
+        <Text style={commonScreen.eyebrow}>
+          {it.area.gwLabel} · {selectedGateway.name}
+        </Text>
+        <Text style={commonScreen.sectionTitle}>{it.mode.sectionTitle}</Text>
         <Text style={commonScreen.sectionHint}>
-          Run instantly or edit devices, actions, and schedules.
+          {it.mode.sectionHint}
         </Text>
 
         {scenes.map((scene) => (
@@ -168,8 +161,8 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
               <View style={styles.sceneText}>
                 <Text style={styles.sceneName}>{scene.name}</Text>
                 <Text style={styles.sceneMeta}>
-                  {formatSchedule(scene.schedule)} · {scene.deviceIds.length} device
-                  {scene.deviceIds.length === 1 ? '' : 's'}
+                  {formatSchedule(scene.schedule)} · {scene.deviceIds.length}{' '}
+                  {scene.deviceIds.length === 1 ? it.mode.deviceSingular : it.mode.devicePlural}
                 </Text>
               </View>
             </View>
@@ -180,14 +173,14 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
                 style={styles.runBtn}
                 activeOpacity={0.88}
               >
-                <Text style={styles.runBtnText}>Run</Text>
+                <Text style={styles.runBtnText}>{it.mode.run}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => handleEditScene(scene.id)}
                 style={styles.editBtn}
                 activeOpacity={0.88}
               >
-                <Text style={styles.editBtnText}>Edit</Text>
+                <Text style={styles.editBtnText}>{it.mode.edit}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -199,7 +192,7 @@ const ModeScreen: React.FC<ModeScreenProps> = ({ navigation }) => {
           activeOpacity={0.85}
         >
           <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
-          <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>Add scene</Text>
+          <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>{it.mode.addScene}</Text>
         </TouchableOpacity>
       </ScrollView>
       <Sidebar
