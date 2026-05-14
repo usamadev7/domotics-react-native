@@ -6,6 +6,7 @@ import Input from '../../components/ui/Input';
 import { useGateways } from '../../contexts/GatewayContext';
 import { useAreas } from '../../contexts/AreaContext';
 import { RootStackParamList } from '../../navigation/types';
+import { it } from '../../locale/it';
 
 type AddAreaScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AddArea'>;
@@ -23,11 +24,11 @@ const AddAreaScreen: React.FC<AddAreaScreenProps> = ({ navigation }) => {
     setError(null);
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('Please enter an area name');
+      setError(it.addArea.errName);
       return;
     }
     if (!selectedGateway) {
-      setError('No gateway selected');
+      setError(it.addArea.errNoGw);
       return;
     }
     setLoading(true);
@@ -35,7 +36,7 @@ const AddAreaScreen: React.FC<AddAreaScreenProps> = ({ navigation }) => {
       await addArea(trimmedName, selectedGateway.id);
       navigation.goBack();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to add area');
+      setError(e instanceof Error ? e.message : it.addArea.errAdd);
     } finally {
       setLoading(false);
     }
@@ -52,11 +53,11 @@ const AddAreaScreen: React.FC<AddAreaScreenProps> = ({ navigation }) => {
         keyboardShouldPersistTaps="handled"
       >
         {selectedGateway && (
-          <Text className="text-sm text-gray-500 mb-4">Adding area to: {selectedGateway.name}</Text>
+          <Text className="text-sm text-gray-500 mb-4">{it.addArea.forGateway(selectedGateway.name)}</Text>
         )}
         <Input
-          label="Area name"
-          placeholder="e.g. Living Room, Kitchen"
+          label={it.addArea.label}
+          placeholder={it.addArea.ph}
           value={name}
           onChangeText={setName}
           autoCapitalize="words"
@@ -71,7 +72,7 @@ const AddAreaScreen: React.FC<AddAreaScreenProps> = ({ navigation }) => {
           activeOpacity={0.8}
         >
           <Text className="text-base font-semibold text-white">
-            {loading ? 'Adding…' : 'Add Area'}
+            {loading ? it.addArea.adding : it.addArea.submit}
           </Text>
         </TouchableOpacity>
       </ScrollView>

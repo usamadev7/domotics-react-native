@@ -13,6 +13,7 @@ import type { Area } from '../../contexts/AreaContext';
 import { syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
 import { colors, fontSize, fontFamily, spacing, borderRadius } from '../../theme';
 import { commonScreen } from '../../theme/commonScreenStyles';
+import { it } from '../../locale/it';
 
 type AreaScreenProps = {
   navigation: CompositeNavigationProp<
@@ -36,7 +37,7 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
   const sidebarOptions = [
     {
       id: 'avatar',
-      label: 'Your Avatar',
+      label: it.nav.yourAvatar,
       icon: '👤',
       onPress: () => navigation.navigate('AvatarSettings'),
     },
@@ -93,7 +94,7 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
         syncedGatewayIdsRef.current.add(selectedGateway.id);
       } catch (error) {
         setSyncError(
-          error instanceof Error ? error.message : 'Failed to sync areas and devices.'
+          error instanceof Error ? error.message : it.area.syncErr
         );
       } finally {
         setIsSyncing(false);
@@ -111,9 +112,9 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
             <View style={commonScreen.emptyIcon}>
               <Ionicons name="location-outline" size={40} color={colors.primary} />
             </View>
-            <Text style={commonScreen.emptyTitle}>No gateway selected</Text>
+            <Text style={commonScreen.emptyTitle}>{it.area.noGwTitle}</Text>
             <Text style={commonScreen.emptyBody}>
-              Choose a gateway in the Gateway tab. Areas are separate for each gateway.
+              {it.area.noGwBody}
             </Text>
           </View>
         </ScrollView>
@@ -130,21 +131,21 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
     return (
       <>
         <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollCenter}>
-          <Text style={[commonScreen.eyebrow, { alignSelf: 'center' }]}>
-            Gateway · {selectedGateway.name}
-          </Text>
+            <Text style={[commonScreen.eyebrow, { alignSelf: 'center' }]}>
+              {it.area.gwLabel} · {selectedGateway.name}
+            </Text>
           {isSyncing ? (
             <Text style={[styles.syncLine, { alignSelf: 'center' }]}>
-              Syncing areas and devices…
+              {it.area.syncing}
             </Text>
           ) : null}
           <View style={commonScreen.emptyWrap}>
             <View style={commonScreen.emptyIcon}>
               <Ionicons name="location-outline" size={40} color={colors.primary} />
             </View>
-            <Text style={commonScreen.emptyTitle}>No areas yet</Text>
+            <Text style={commonScreen.emptyTitle}>{it.area.emptyTitle}</Text>
             <Text style={commonScreen.emptyBody}>
-              Create areas to organize devices. Tap an area to manage what is inside.
+              {it.area.emptyBody}
             </Text>
             {syncError ? <Text style={commonScreen.errorText}>{syncError}</Text> : null}
             <TouchableOpacity
@@ -152,7 +153,7 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
               style={[commonScreen.primaryCta, commonScreen.primaryCtaWide]}
               activeOpacity={0.88}
             >
-              <Text style={commonScreen.primaryCtaText}>Add area</Text>
+              <Text style={commonScreen.primaryCtaText}>{it.area.addArea}</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -168,9 +169,9 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
   return (
     <>
       <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollPad}>
-        <Text style={commonScreen.eyebrow}>Gateway · {selectedGateway.name}</Text>
-        <Text style={commonScreen.sectionTitle}>Areas</Text>
-        <Text style={commonScreen.sectionHint}>Tap an area to view and add devices.</Text>
+        <Text style={commonScreen.eyebrow}>{it.area.gwLabel} · {selectedGateway.name}</Text>
+        <Text style={commonScreen.sectionTitle}>{it.area.sectionTitle}</Text>
+        <Text style={commonScreen.sectionHint}>{it.area.sectionHint}</Text>
         {areas.map((area) => (
           <TouchableOpacity
             key={area.id}
@@ -193,7 +194,7 @@ const AreaScreen: React.FC<AreaScreenProps> = ({ navigation }) => {
           activeOpacity={0.85}
         >
           <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
-          <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>Add area</Text>
+          <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>{it.area.addArea}</Text>
         </TouchableOpacity>
       </ScrollView>
       <Sidebar
