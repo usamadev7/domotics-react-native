@@ -10,24 +10,22 @@ import type { Area } from '../contexts/AreaContext';
 import type { Gateway } from '../contexts/GatewayContext';
 import type { Scene } from '../contexts/SceneContext';
 import type { SmartHomeContext } from '../services/openaiSmartHome';
-
-const normalizeText = (value: string): string =>
-  value.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-
-const detectPowerIntent = (value: string): boolean | null => {
-  const text = normalizeText(value);
-  const onPhrases = ['turn on', 'switch on', 'power on', 'open', 'start', 'activate'];
-  const offPhrases = ['turn off', 'switch off', 'power off', 'close', 'stop', 'deactivate'];
-  if (onPhrases.some((p) => text.includes(p))) return true;
-  if (offPhrases.some((p) => text.includes(p))) return false;
-  return null;
-};
+import {
+  normalizeVoiceText,
+  detectPowerIntent,
+  isHomeInfoQuery,
+  isSceneListQuery,
+  isSceneRunQuery,
+  av,
+  joinNamesIt,
+  deviceStateLabel,
+} from '../locale/agentVoice';
 
 const findTargetDevice = (devices: Device[], transcript: string): Device | null => {
-  const text = normalizeText(transcript);
+  const text = normalizeVoiceText(transcript);
   let best: { score: number; device: Device } | null = null;
   for (const d of devices) {
-    const name = normalizeText(d.name);
+    const name = normalizeVoiceText(d.name);
     if (!name) continue;
     let score = 0;
     if (text.includes(name)) score += 10;
@@ -41,10 +39,10 @@ const findTargetDevice = (devices: Device[], transcript: string): Device | null 
 };
 
 const findTargetGateway = (gateways: Gateway[], transcript: string): Gateway | null => {
-  const text = normalizeText(transcript);
+  const text = normalizeVoiceText(transcript);
   let best: { score: number; gateway: Gateway } | null = null;
   for (const g of gateways) {
-    const name = normalizeText(g.name);
+    const name = normalizeVoiceText(g.name);
     if (!name) continue;
     let score = 0;
     if (text.includes(name)) score += 10;
@@ -58,10 +56,10 @@ const findTargetGateway = (gateways: Gateway[], transcript: string): Gateway | n
 };
 
 const findTargetArea = (areas: Area[], transcript: string): Area | null => {
-  const text = normalizeText(transcript);
+  const text = normalizeVoiceText(transcript);
   let best: { score: number; area: Area } | null = null;
   for (const a of areas) {
-    const name = normalizeText(a.name);
+    const name = normalizeVoiceText(a.name);
     if (!name) continue;
     let score = 0;
     if (text.includes(name)) score += 10;
@@ -74,36 +72,11 @@ const findTargetArea = (areas: Area[], transcript: string): Area | null => {
   return best?.area ?? null;
 };
 
-const isHomeInfoQuery = (value: string): boolean => {
-  const text = normalizeText(value);
-  const cues = ['gateway', 'area', 'device', 'which', 'what', 'how many', 'list', 'show', 'status', 'in this gateway'];
-  return cues.some((c) => text.includes(c));
-};
-
-const isSceneListQuery = (value: string): boolean => {
-  const text = normalizeText(value);
-  return (
-    /scenes?|modes?/.test(text) &&
-    (/\b(which|what|list|show|do i have|are there)\b/.test(text) || text.includes('what scenes'))
-  );
-};
-
-const isSceneRunQuery = (value: string): boolean => {
-  const text = normalizeText(value);
-  const runCues = [
-    'run scene', 'activate scene', 'start scene', 'run mode', 'activate mode',
-    'run the', 'activate the', 'turn on scene',
-    'can you run', 'please run', 'hey ai run', 'run the', 'execute scene',
-  ];
-  return runCues.some((c) => text.includes(c)) ||
-    (text.includes('scene') && (text.includes('run') || text.includes('activate') || text.includes('start') || text.includes('execute')));
-};
-
 const findTargetScene = (scenes: Scene[], transcript: string): Scene | null => {
-  const text = normalizeText(transcript);
+  const text = normalizeVoiceText(transcript);
   let best: { score: number; scene: Scene } | null = null;
   for (const s of scenes) {
-    const name = normalizeText(s.name);
+    const name = normalizeVoiceText(s.name);
     if (!name) continue;
     let score = 0;
     if (text.includes(name)) score += 10;
@@ -122,24 +95,24 @@ const findDeviceByNameAndRoom = (
   deviceName: string,
   roomName?: string,
 ): Device | null => {
-  const wantName = normalizeText(deviceName);
-  const wantRoom = roomName ? normalizeText(roomName) : null;
+  const wantName = normalizeVoiceText(deviceName);
+  const wantRoom = roomName ? normalizeVoiceText(roomName) : null;
   let candidates = devices.filter((d) => {
-    const n = normalizeText(d.name);
+    const n = normalizeVoiceText(d.name);
     return n === wantName || n.includes(wantName) || wantName.includes(n);
   });
   if (wantRoom && candidates.length > 1) {
-    const areaId = areas.find((a) => normalizeText(a.name) === wantRoom || normalizeText(a.name).includes(wantRoom))?.id;
+    const areaId = areas.find((a) => normalizeVoiceText(a.name) === wantRoom || normalizeVoiceText(a.name).includes(wantRoom))?.id;
     if (areaId) candidates = candidates.filter((d) => d.areaId === areaId);
   }
   return candidates[0] ?? null;
 };
 
 const findAreaByName = (areas: Area[], roomName: string): Area | null =>
-  areas.find((a) => normalizeText(a.name) === normalizeText(roomName) || normalizeText(a.name).includes(normalizeText(roomName))) ?? null;
+  areas.find((a) => normalizeVoiceText(a.name) === normalizeVoiceText(roomName) || normalizeVoiceText(a.name).includes(normalizeVoiceText(roomName))) ?? null;
 
 const findSceneByName = (scenes: Scene[], sceneName: string): Scene | null =>
-  scenes.find((s) => normalizeText(s.name) === normalizeText(sceneName) || normalizeText(s.name).includes(normalizeText(sceneName))) ?? null;
+  scenes.find((s) => normalizeVoiceText(s.name) === normalizeVoiceText(sceneName) || normalizeVoiceText(s.name).includes(normalizeVoiceText(sceneName))) ?? null;
 
 export interface AvatarSmartHomeDeps {
   speakRef: MutableRefObject<(text: string) => Promise<void>>;
@@ -196,7 +169,7 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
     async (event: TranscriptEvent) => {
       if (event.source === 'avatar') return;
       if (isHandlingRef.current) return;
-      const normalizedText = normalizeText(event.text);
+      const normalizedText = normalizeVoiceText(event.text);
 
       const last = lastHandledRef.current;
       const now = Date.now();
@@ -215,7 +188,7 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
         const allScenes = gw ? getScenesByGatewayId(gw.id) : [];
         const areaById = new Map(allAreas.map((a) => [a.id, a]));
         const context: SmartHomeContext = {
-          gatewayName: gw?.name ?? 'Unknown',
+          gatewayName: gw?.name ?? av.gatewayUnknown,
           areas: allAreas.map((a) => ({ id: a.id, name: a.name })),
           devices: allDevices.map((d) => ({
             id: d.id,
@@ -235,12 +208,12 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
               if (!device) {
                 const roomList = allAreas.map((a) => a.name).join(', ');
                 const lightList = allDevices.filter((d) => d.deviceTypeId === 'light').map((d) => d.name).slice(0, 6).join(', ');
-                if (intent.room && !allAreas.some((a) => normalizeText(a.name) === normalizeText(intent.room!))) {
-                  replyToSpeak = `You don't have a room called "${intent.room}". Your rooms are: ${roomList}.`;
+                if (intent.room && !allAreas.some((a) => normalizeVoiceText(a.name) === normalizeVoiceText(intent.room!))) {
+                  replyToSpeak = av.roomNotFound(intent.room!, roomList);
                 } else {
                   replyToSpeak = lightList
-                    ? `I couldn't find a light called "${intent.deviceName}". Your lights include: ${lightList}.`
-                    : `I couldn't find a light called "${intent.deviceName}". Your rooms are: ${roomList}.`;
+                    ? av.lightNotFoundWithList(intent.deviceName ?? '', lightList)
+                    : av.lightNotFoundRooms(intent.deviceName ?? '', roomList);
                 }
               } else {
                 if (device.deviceId && gw) {
@@ -251,16 +224,19 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
                   }
                 }
                 await setDevicePower(device.id, intent.on ?? true);
-                replyToSpeak = `Done. Turned ${intent.on ? 'on' : 'off'} ${device.name}.`;
+                replyToSpeak = av.devicePowerDone(!!intent.on, device.name);
               }
             } else if (intent.intent === 'room_lights') {
               const area = findAreaByName(allAreas, intent.room ?? '');
               if (!area) {
-                replyToSpeak = `You don't have a room called "${intent.room}" in this gateway. Your rooms are: ${allAreas.map((a) => a.name).join(', ')}.`;
+                replyToSpeak = av.roomNotFoundInGateway(
+                  intent.room ?? '',
+                  allAreas.map((a) => a.name).join(', '),
+                );
               } else {
                 const bulbs = allDevices.filter((d) => d.areaId === area.id && d.deviceTypeId === 'light');
                 if (bulbs.length === 0) {
-                  replyToSpeak = `There are no lights in ${area.name}.`;
+                  replyToSpeak = av.noLightsIn(area.name);
                 } else {
                   const creds = gw ? await getStoredHuaweiCredentials() : null;
                   for (const d of bulbs) {
@@ -270,16 +246,16 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
                     }
                     await setDevicePower(d.id, intent.on ?? true);
                   }
-                  const names = bulbs.map((b) => b.name).join(bulbs.length === 2 ? ' and ' : ', ');
-                  replyToSpeak = `Done. Turned ${intent.on ? 'on' : 'off'} ${bulbs.length} light${bulbs.length === 1 ? '' : 's'} in ${area.name}: ${names}.`;
+                  const names = joinNamesIt(bulbs.map((b) => b.name));
+                  replyToSpeak = av.roomLightsDone(!!intent.on, bulbs.length, area.name, names);
                 }
               }
             } else if (intent.intent === 'run_scene') {
               const scene = findSceneByName(allScenes, intent.sceneName ?? '');
               if (!scene) {
                 replyToSpeak = allScenes.length === 0
-                  ? 'You have no scenes yet. Create one in the Mode tab.'
-                  : `I couldn't find a scene called "${intent.sceneName}". Your scenes are: ${allScenes.map((s) => s.name).join(', ')}.`;
+                  ? av.noScenesYet
+                  : av.sceneNamedNotFound(intent.sceneName ?? '', allScenes.map((s) => s.name).join(', '));
               } else if (gw) {
                 await runSceneWithHuaweiSync({
                   scene,
@@ -291,7 +267,7 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
                     return c?.userName != null ? { userName: c.userName } : null;
                   },
                 });
-                replyToSpeak = `Done. I ran the scene "${scene.name}".`;
+                replyToSpeak = av.ranScene(scene.name);
               }
             }
             addDebugLine(`[OpenAI] ${intent.intent} -> ${replyToSpeak.slice(0, 50)}...`);
@@ -301,7 +277,7 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
           } catch (e) {
             addDebugLine(`[OpenAI] execute failed: ${e}`);
             await interruptRef.current();
-            await speakRef.current('Something went wrong. Please try again.');
+            await speakRef.current(av.openaiError);
             return;
           }
         }
@@ -313,12 +289,12 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
         if (sceneList.length === 0) {
           await interruptRef.current();
           await speakRef.current(
-            gw ? `You have no scenes for ${gw.name} yet. Create one in the Mode tab.` : 'Select a gateway first to see its scenes.',
+            gw ? av.noScenesForGateway(gw.name) : av.selectGatewayForScenes,
           );
           return;
         }
         await interruptRef.current();
-        await speakRef.current(`You have ${sceneList.length} scene${sceneList.length === 1 ? '' : 's'}: ${sceneList.map((s) => s.name).join(', ')}.`);
+        await speakRef.current(av.sceneCount(sceneList.length, sceneList.map((s) => s.name).join(', ')));
         return;
       }
 
@@ -330,8 +306,8 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
           await interruptRef.current();
           await speakRef.current(
             allScenes.length === 0
-              ? 'You have no scenes yet. Create one in the Mode tab.'
-              : `I couldn't find that scene. Your scenes are: ${allScenes.map((s) => s.name).join(', ')}.`,
+              ? av.noScenesYet
+              : av.sceneNotFoundList(allScenes.map((s) => s.name).join(', ')),
           );
           return;
         }
@@ -348,11 +324,11 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
           });
           addDebugLine(`[agent-action] ran scene: ${target.name}`);
           await interruptRef.current();
-          await speakRef.current(`Done. I ran the scene "${target.name}".`);
+          await speakRef.current(av.ranScene(target.name));
         } catch (e) {
           addDebugLine(`[agent-action] run scene failed: ${e}`);
           await interruptRef.current();
-          await speakRef.current('Failed to run that scene. Please try again.');
+          await speakRef.current(av.runSceneFailed);
         }
         return;
       }
@@ -365,91 +341,107 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
         const allDevices = devicesRef.current;
         const requestedGateway = findTargetGateway(allGateways, event.text) ?? selectedGatewayRef.current;
         const requestedArea = findTargetArea(allAreas, event.text);
-        const asksHowMany = normalizedText.includes('how many');
-        const asksGateway = /\bgateways?\b/.test(normalizedText);
-        const asksArea = /\bareas?\b/.test(normalizedText);
-        const asksDevice = /\bdevices?\b/.test(normalizedText);
+        const asksHowMany =
+          normalizedText.includes('how many') ||
+          normalizedText.includes('quanti') ||
+          normalizedText.includes('quante');
+        const asksGateway = /\b(gateways?)\b/.test(normalizedText);
+        const asksArea = /\b(areas?|aree|zone|stanze)\b/.test(normalizedText);
+        const asksDevice = /\b(devices?|dispositivi)\b/.test(normalizedText);
         const wantsHierarchy =
-          normalizedText.includes('gateway') && normalizedText.includes('area') && normalizedText.includes('device');
+          normalizedText.includes('gateway') &&
+          (normalizedText.includes('area') ||
+            normalizedText.includes('zona') ||
+            normalizedText.includes('stanza')) &&
+          (normalizedText.includes('device') || normalizedText.includes('dispositivo'));
         if (wantsHierarchy) {
           if (!requestedGateway) {
             await interruptRef.current();
-            await speakRef.current('No gateway is selected yet. Please add or select a gateway first.');
+            await speakRef.current(av.noGatewaySelected);
             return;
           }
           const gatewayAreas = allAreas.filter((a) => a.gatewayId === requestedGateway.id);
           if (gatewayAreas.length === 0) {
             await interruptRef.current();
-            await speakRef.current(`${requestedGateway.name} has no areas yet.`);
+            await speakRef.current(av.gatewayNoAreas(requestedGateway.name));
             return;
           }
           const parts = gatewayAreas.map((a) => {
             const areaDevices = allDevices.filter((d) => d.areaId === a.id);
-            return `${a.name}: ${areaDevices.length ? areaDevices.map((d) => `${d.name} (${d.isOn ? 'on' : 'off'})`).join(', ') : 'no devices'}`;
+            return `${a.name}: ${
+              areaDevices.length
+                ? areaDevices.map((d) => `${d.name} (${deviceStateLabel(d.isOn)})`).join(', ')
+                : av.noDevicesInArea
+            }`;
           });
           await interruptRef.current();
-          await speakRef.current(`In gateway ${requestedGateway.name}, ${parts.join('. ')}`);
+          await speakRef.current(av.gatewayHierarchy(requestedGateway.name, parts.join('. ')));
           return;
         }
         if (asksHowMany && asksGateway) {
           await interruptRef.current();
-          await speakRef.current(`You have ${allGateways.length} gateways.`);
+          await speakRef.current(av.gatewayCount(allGateways.length));
           return;
         }
         if (asksHowMany && asksArea) {
           if (!requestedGateway) {
             await interruptRef.current();
-            await speakRef.current(`You have ${allAreas.length} areas across all gateways.`);
+            await speakRef.current(av.areaCountAll(allAreas.length));
             return;
           }
           const gatewayAreas = allAreas.filter((a) => a.gatewayId === requestedGateway.id);
           await interruptRef.current();
-          await speakRef.current(`${requestedGateway.name} has ${gatewayAreas.length} areas.`);
+          await speakRef.current(av.gatewayAreaCount(requestedGateway.name, gatewayAreas.length));
           return;
         }
         if (asksHowMany && asksDevice) {
           if (requestedArea) {
             const areaDevices = allDevices.filter((d) => d.areaId === requestedArea.id);
             await interruptRef.current();
-            await speakRef.current(`${requestedArea.name} has ${areaDevices.length} devices.`);
+            await speakRef.current(av.areaDeviceCount(requestedArea.name, areaDevices.length));
             return;
           }
           if (requestedGateway) {
             const gatewayAreaIds = allAreas.filter((a) => a.gatewayId === requestedGateway.id).map((a) => a.id);
             const count = allDevices.filter((d) => gatewayAreaIds.includes(d.areaId)).length;
             await interruptRef.current();
-            await speakRef.current(`${requestedGateway.name} has ${count} devices.`);
+            await speakRef.current(av.gatewayDeviceCount(requestedGateway.name, count));
             return;
           }
           await interruptRef.current();
-          await speakRef.current(`You have ${allDevices.length} devices in total.`);
+          await speakRef.current(av.deviceTotal(allDevices.length));
           return;
         }
-        if (normalizedText.includes('list gateway') || normalizedText.includes('which gateway')) {
+        if (
+          normalizedText.includes('list gateway') ||
+          normalizedText.includes('which gateway') ||
+          normalizedText.includes('lista gateway') ||
+          normalizedText.includes('quali gateway')
+        ) {
           if (allGateways.length === 0) {
             await interruptRef.current();
-            await speakRef.current('You have no gateways yet.');
+            await speakRef.current(av.noGateways);
             return;
           }
           await interruptRef.current();
-          await speakRef.current(`Your gateways are: ${allGateways.map((g) => g.name).join(', ')}`);
+          await speakRef.current(av.gatewaysList(allGateways.map((g) => g.name).join(', ')));
           return;
         }
         if (normalizedText.includes('area')) {
           const gw = requestedGateway;
           if (!gw) {
             await interruptRef.current();
-            await speakRef.current('Please tell me which gateway you want, or select one first.');
+            await speakRef.current(av.whichGatewayFirst);
             return;
           }
           const gatewayAreas = allAreas.filter((a) => a.gatewayId === gw.id);
           if (gatewayAreas.length === 0) {
             await interruptRef.current();
-            await speakRef.current(`${gw.name} has no areas yet.`);
+            await speakRef.current(av.gatewayNoAreas(gw.name));
             return;
           }
           await interruptRef.current();
-          await speakRef.current(`Areas in ${gw.name} are: ${gatewayAreas.map((a) => a.name).join(', ')}`);
+          await speakRef.current(av.areasInGateway(gw.name, gatewayAreas.map((a) => a.name).join(', ')));
           return;
         }
         if (normalizedText.includes('device')) {
@@ -457,36 +449,37 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
             const areaDevices = allDevices.filter((d) => d.areaId === requestedArea.id);
             if (areaDevices.length === 0) {
               await interruptRef.current();
-              await speakRef.current(`${requestedArea.name} has no devices yet.`);
+              await speakRef.current(av.areaNoDevices(requestedArea.name));
               return;
             }
             await interruptRef.current();
             await speakRef.current(
-              `Devices in ${requestedArea.name} are: ${areaDevices.map((d) => `${d.name} (${d.isOn ? 'on' : 'off'})`).join(', ')}`,
+              av.devicesInArea(
+                requestedArea.name,
+                areaDevices.map((d) => `${d.name} (${deviceStateLabel(d.isOn)})`).join(', '),
+              ),
             );
             return;
           }
           const gw = requestedGateway;
           if (!gw) {
             await interruptRef.current();
-            await speakRef.current('Please tell me which area or gateway you mean.');
+            await speakRef.current(av.whichAreaOrGateway);
             return;
           }
           const gatewayAreas = allAreas.filter((a) => a.gatewayId === gw.id);
           const byArea = gatewayAreas
             .map((a) => {
               const areaDevices = allDevices.filter((d) => d.areaId === a.id);
-              return `${a.name}: ${areaDevices.length ? areaDevices.map((d) => d.name).join(', ') : 'no devices'}`;
+              return `${a.name}: ${areaDevices.length ? areaDevices.map((d) => d.name).join(', ') : av.noDevicesInArea}`;
             })
             .join('. ');
           await interruptRef.current();
-          await speakRef.current(`Devices in gateway ${gw.name}. ${byArea}`);
+          await speakRef.current(av.devicesInGatewayByArea(gw.name, byArea));
           return;
         }
         await interruptRef.current();
-        await speakRef.current(
-          'I can check gateways, areas, and devices from your app. For example: how many gateways do I have, which areas are in this gateway, or which devices are in living room.',
-        );
+        await speakRef.current(av.helpHint);
         return;
       }
 
@@ -521,19 +514,23 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
         await setDevicePower(target.id, intent);
         addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${target.name}`);
         await interruptRef.current();
-        await speakRef.current(`Okay, turning ${intent ? 'on' : 'off'} ${target.name}.`);
+        await speakRef.current(av.turning(intent, target.name));
         return;
       }
 
       const wantsRoomLights =
-        (normalizedText.includes('light') || normalizedText.includes('lights')) && !!targetAreaMentioned;
+        (normalizedText.includes('light') ||
+          normalizedText.includes('lights') ||
+          normalizedText.includes('luce') ||
+          normalizedText.includes('luci')) &&
+        !!targetAreaMentioned;
       if (intent !== null && wantsRoomLights && targetAreaMentioned) {
         const areaBulbs = devicesRef.current.filter(
           (d) => d.areaId === targetAreaMentioned.id && d.deviceTypeId === 'light',
         );
         if (areaBulbs.length === 0) {
           await interruptRef.current();
-          await speakRef.current(`There are no lights in ${targetAreaMentioned.name}.`);
+          await speakRef.current(av.noLightsIn(targetAreaMentioned.name));
           return;
         }
         const gw = selectedGatewayRef.current;
@@ -556,10 +553,8 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
         }
         addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${areaBulbs.length} lights in ${targetAreaMentioned.name}`);
         await interruptRef.current();
-        const bulbNames = areaBulbs.map((b) => b.name).join(areaBulbs.length === 2 ? ' and ' : ', ');
-        await speakRef.current(
-          `Done. Turned ${intent ? 'on' : 'off'} ${areaBulbs.length} light${areaBulbs.length === 1 ? '' : 's'} in ${targetAreaMentioned.name}: ${bulbNames}.`,
-        );
+        const bulbNames = joinNamesIt(areaBulbs.map((b) => b.name));
+        await speakRef.current(av.roomLightsDone(intent, areaBulbs.length, targetAreaMentioned.name, bulbNames));
         return;
       }
 
@@ -567,7 +562,7 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
       if (!target) {
         addDebugLine(`[agent-action] no target device found for: "${event.text}"`);
         await interruptRef.current();
-        await speakRef.current('I heard your command, but I could not find that device.');
+        await speakRef.current(av.heardNoDevice);
         return;
       }
       const gw = selectedGatewayRef.current;
@@ -590,7 +585,7 @@ export function useAvatarSmartHomeTranscript(deps: AvatarSmartHomeDeps): (event:
       await setDevicePower(target.id, intent);
       addDebugLine(`[agent-action] ${intent ? 'ON' : 'OFF'} -> ${target.name}`);
       await interruptRef.current();
-      await speakRef.current(`Okay, turning ${intent ? 'on' : 'off'} ${target.name}.`);
+      await speakRef.current(av.turning(intent, target.name));
       } finally {
         isHandlingRef.current = false;
       }
