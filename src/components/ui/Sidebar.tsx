@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, borderRadius, fontSize, fontFamily, Shadows } from '../../theme';
 import { useAuth } from '../../contexts/AuthContext';
+import { it } from '../../locale/it';
 
 interface SidebarOption {
   id: string;
@@ -32,12 +33,12 @@ const Sidebar: React.FC<SidebarProps> = ({ visible, onClose, options }) => {
 
   const confirmLogout = useCallback(() => {
     Alert.alert(
-      'Sign out',
-      'You will need to sign in again to use the app.',
+      it.sidebar.signOutTitle,
+      it.sidebar.signOutMessage,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: it.sidebar.cancel, style: 'cancel' },
         {
-          text: 'Sign out',
+          text: it.sidebar.signOut,
           style: 'destructive',
           onPress: () => {
             void (async () => {
@@ -89,8 +90,8 @@ const Sidebar: React.FC<SidebarProps> = ({ visible, onClose, options }) => {
         >
           <View style={styles.header}>
             <View>
-              <Text style={styles.headerEyebrow}>Account</Text>
-              <Text style={styles.headerTitle}>Menu</Text>
+              <Text style={styles.headerEyebrow}>{it.sidebar.account}</Text>
+              <Text style={styles.headerTitle}>{it.sidebar.menu}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeButton} hitSlop={12}>
               <View style={styles.closeInner}>
@@ -126,7 +127,7 @@ const Sidebar: React.FC<SidebarProps> = ({ visible, onClose, options }) => {
               activeOpacity={0.75}
             >
               <Ionicons name="log-out-outline" size={22} color={colors.error} style={styles.logoutIcon} />
-              <Text style={styles.logoutLabel}>Sign out</Text>
+              <Text style={styles.logoutLabel}>{it.sidebar.signOut}</Text>
             </TouchableOpacity>
           </View>
         </Animated.View>
