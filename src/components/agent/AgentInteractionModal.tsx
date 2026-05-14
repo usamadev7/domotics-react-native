@@ -7,9 +7,7 @@ import { AgentGender } from '../../constants/heygen';
 import { LIVEAVATAR_CONFIG } from '../../constants/liveavatar';
 import { storage } from '../../utils/storage';
 import { AGENT_AVATAR_STORAGE_KEY } from '../../constants/agentAvatar';
-
-const DEFAULT_AGENT_WELCOME =
-  "Hi! I'm your home assistant. What would you like to do — control devices, run a scene, or ask about your home?";
+import { it } from '../../locale/it';
 
 /** Use LiveAvatar when API key and at least one avatar ID are set (HeyGen Interactive Avatar sunsets Mar 2026). */
 const useLiveAvatar =
@@ -33,9 +31,9 @@ interface AgentInteractionModalProps {
 const AgentInteractionModal: React.FC<AgentInteractionModalProps> = ({
   visible,
   onClose,
-  agentName = 'Hygiene Agent',
+  agentName = it.home.agentName,
   welcomeOnConnect = false,
-  welcomeMessage = DEFAULT_AGENT_WELCOME,
+  welcomeMessage = it.welcomeAgent,
 }) => {
   const [selectedGender, setSelectedGender] = useState<AgentGender | null>(null);
 
@@ -66,7 +64,7 @@ const AgentInteractionModal: React.FC<AgentInteractionModalProps> = ({
       {!genderReady ? (
         <View className="flex-1 justify-center items-center bg-white">
           <ActivityIndicator size="large" color="#A61E1D" />
-          <Text className="text-gray-600 mt-3">Loading...</Text>
+          <Text className="text-gray-600 mt-3">{it.modal.loading}</Text>
         </View>
       ) : useLiveAvatar ? (
         <LiveAvatarSession

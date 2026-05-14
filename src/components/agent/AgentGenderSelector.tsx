@@ -13,6 +13,7 @@ import { colors, spacing, fontSize, fontFamily, Shadows, borderRadius } from '..
 import { AgentGender } from '../../constants/heygen';
 import { AGENT_AVATAR_STORAGE_KEY, AGENT_AVATAR_PREVIEW_GIF } from '../../constants/agentAvatar';
 import { storage } from '../../utils/storage';
+import { it } from '../../locale/it';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -64,7 +65,7 @@ const AgentGenderSelector: React.FC = () => {
         activeOpacity={0.85}
         accessibilityRole="button"
         accessibilityState={{ selected }}
-        accessibilityLabel={`${label} AI assistant`}
+        accessibilityLabel={it.agentGender.accessibilityLabel(label)}
       >
         <Image source={{ uri }} style={styles.preview} resizeMode="cover" />
         <Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>{label}</Text>
@@ -74,11 +75,11 @@ const AgentGenderSelector: React.FC = () => {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.title}>Your AI assistant</Text>
-      <Text style={styles.subtitle}>Choose look and voice before you sign in</Text>
+      <Text style={styles.title}>{it.agentGender.title}</Text>
+      <Text style={styles.subtitle}>{it.agentGender.subtitle}</Text>
       <View style={styles.row}>
-        <Option value="male" label="Male" />
-        <Option value="female" label="Female" />
+        <Option value="male" label={it.agentGender.male} />
+        <Option value="female" label={it.agentGender.female} />
       </View>
     </View>
   );
