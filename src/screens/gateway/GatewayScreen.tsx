@@ -13,6 +13,7 @@ import type { Gateway } from '../../contexts/GatewayContext';
 import { syncHuaweiGatewayAreasAndBulbs } from '../../services/huaweiSmartApi';
 import { colors, fontSize, fontFamily, spacing } from '../../theme';
 import { commonScreen } from '../../theme/commonScreenStyles';
+import { it } from '../../locale/it';
 
 type GatewayScreenProps = {
   navigation: CompositeNavigationProp<
@@ -33,7 +34,7 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
   const sidebarOptions = [
     {
       id: 'avatar',
-      label: 'Your Avatar',
+      label: it.nav.yourAvatar,
       icon: '👤',
       onPress: () => navigation.navigate('AvatarSettings'),
     },
@@ -77,8 +78,8 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
       await setDevicesData(nextDevices);
     } catch (error) {
       Alert.alert(
-        'Sync failed',
-        error instanceof Error ? error.message : 'Unable to sync gateway areas/devices.'
+        it.gateway.syncFailed,
+        error instanceof Error ? error.message : it.gateway.syncFailedBody,
       );
     } finally {
       setSyncingGatewayId(null);
@@ -93,16 +94,16 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
             <View style={commonScreen.emptyIcon}>
               <Ionicons name="server-outline" size={40} color={colors.primary} />
             </View>
-            <Text style={commonScreen.emptyTitle}>No gateway yet</Text>
+            <Text style={commonScreen.emptyTitle}>{it.gateway.emptyTitle}</Text>
             <Text style={commonScreen.emptyBody}>
-              Add a gateway to manage your smart home. Each gateway has its own areas and scenes.
+              {it.gateway.emptyBody}
             </Text>
             <TouchableOpacity
               onPress={handleAddGateway}
               style={[commonScreen.primaryCta, commonScreen.primaryCtaWide]}
               activeOpacity={0.88}
             >
-              <Text style={commonScreen.primaryCtaText}>Add gateway</Text>
+              <Text style={commonScreen.primaryCtaText}>{it.gateway.addGateway}</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -118,9 +119,9 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
   return (
     <>
       <ScrollView style={commonScreen.screen} contentContainerStyle={commonScreen.scrollPad}>
-        <Text style={commonScreen.sectionTitle}>Select gateway</Text>
+        <Text style={commonScreen.sectionTitle}>{it.gateway.sectionTitle}</Text>
         <Text style={commonScreen.sectionHint}>
-          Area and Mode are scoped to the gateway you select.
+          {it.gateway.sectionHint}
         </Text>
         {gateways.map((gw) => (
           <GatewayCard
@@ -137,7 +138,7 @@ const GatewayScreen: React.FC<GatewayScreenProps> = ({ navigation }) => {
           activeOpacity={0.85}
         >
           <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
-          <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>Add gateway</Text>
+          <Text style={[commonScreen.dashedAddText, { color: colors.primary }]}>{it.gateway.addGateway}</Text>
         </TouchableOpacity>
       </ScrollView>
       <Sidebar
@@ -171,7 +172,7 @@ function GatewayCard({
           <Text style={styles.gwName}>{gateway.name}</Text>
           <Text style={styles.gwId}>ID · {gateway.gatewayId}</Text>
           {isSyncing ? (
-            <Text style={styles.gwSync}>Syncing areas and devices…</Text>
+            <Text style={styles.gwSync}>{it.gateway.syncing}</Text>
           ) : null}
         </View>
         {isSelected ? (

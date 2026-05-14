@@ -9,6 +9,7 @@ import { useGateways } from '../../contexts/GatewayContext';
 import { RootStackParamList } from '../../navigation/types';
 import { colors } from '../../theme';
 import { commonScreen } from '../../theme/commonScreenStyles';
+import { it } from '../../locale/it';
 
 type AddGatewayScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AddGateway'>;
@@ -30,15 +31,15 @@ const AddGatewayScreen: React.FC<AddGatewayScreenProps> = ({ navigation }) => {
     const trimmedPassword = password.trim();
 
     if (!trimmedName) {
-      setError('Please enter a gateway name');
+      setError(it.addGateway.errName);
       return;
     }
     if (!trimmedGatewayId) {
-      setError('Please enter a gateway ID');
+      setError(it.addGateway.errId);
       return;
     }
     if (!trimmedPassword) {
-      setError('Please enter a gateway password');
+      setError(it.addGateway.errPwd);
       return;
     }
 
@@ -51,7 +52,7 @@ const AddGatewayScreen: React.FC<AddGatewayScreenProps> = ({ navigation }) => {
       });
       navigation.goBack();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to add gateway');
+      setError(e instanceof Error ? e.message : it.addGateway.errAdd);
     } finally {
       setLoading(false);
     }
@@ -75,27 +76,27 @@ const AddGatewayScreen: React.FC<AddGatewayScreenProps> = ({ navigation }) => {
             lineHeight: 24,
           }}
         >
-          Enter your gateway details. Each gateway has its own Area and Mode.
+          {it.addGateway.intro}
         </Text>
 
         <Input
-          label="Gateway name"
-          placeholder="e.g. Living Room Gateway"
+          label={it.addGateway.nameLabel}
+          placeholder={it.addGateway.namePh}
           value={name}
           onChangeText={setName}
           autoCapitalize="words"
         />
         <Input
-          label="Gateway ID"
-          placeholder="Enter gateway ID"
+          label={it.addGateway.idLabel}
+          placeholder={it.addGateway.idPh}
           value={gatewayId}
           onChangeText={setGatewayId}
           autoCapitalize="none"
           autoCorrect={false}
         />
         <SecureInput
-          label="Gateway password"
-          placeholder="Enter gateway password"
+          label={it.addGateway.passwordLabel}
+          placeholder={it.addGateway.passwordPh}
           value={password}
           onChangeText={setPassword}
         />
@@ -106,7 +107,7 @@ const AddGatewayScreen: React.FC<AddGatewayScreenProps> = ({ navigation }) => {
           </Text>
         )}
 
-        <Button title="Add gateway" onPress={handleSubmit} loading={loading} style={{ marginTop: 16 }} />
+        <Button title={it.addGateway.submit} onPress={handleSubmit} loading={loading} style={{ marginTop: 16 }} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
