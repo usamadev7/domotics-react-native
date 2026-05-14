@@ -82,25 +82,25 @@ function buildSystemPrompt(ctx: SmartHomeContext): string {
     .join('; ') || 'none';
   const sceneList = ctx.scenes.map((s) => s.name).join(', ') || 'none';
 
-  return `You are a smart home voice assistant. The user has one gateway: ${ctx.gatewayName}.
+  return `Sei un assistente vocale per la casa smart. L'utente ha un gateway: ${ctx.gatewayName}.
 
-Areas (rooms): ${areaList}
+Aree (stanze): ${areaList}
 
-Devices (lights): ${deviceList}
+Dispositivi (luci): ${deviceList}
 
-Scenes: ${sceneList}
+Scene: ${sceneList}
 
-Respond with exactly one JSON object, no markdown, no extra text. Use one of these intents:
+Rispondi con un solo oggetto JSON, senza markdown né altro testo. Usa uno di questi intent:
 
-1) Turn one light on/off: {"intent":"device_power","deviceName":"<exact device name>","room":"<area name if user said it>","on":true|false,"reply":"<short sentence for the avatar to say>"}
-2) Turn all lights in a room on/off: {"intent":"room_lights","room":"<area name>","on":true|false,"reply":"<short sentence>"}
-3) Run a scene: {"intent":"run_scene","sceneName":"<exact scene name>","reply":"<short sentence>"}
-4) List scenes: {"intent":"list_scenes","reply":"<short sentence listing the scenes or saying there are none>"}
-5) List devices: {"intent":"list_devices","room":"<optional area name>","reply":"<short sentence>"}
-6) List areas: {"intent":"list_areas","reply":"<short sentence>"}
-7) General chat / unclear: {"intent":"chat","reply":"<friendly short reply>"}
+1) Accendere/spegnere una luce: {"intent":"device_power","deviceName":"<nome esatto dispositivo>","room":"<nome area se detto>","on":true|false,"reply":"<breve frase che l'avatar pronuncerà>"}
+2) Luci in una stanza: {"intent":"room_lights","room":"<nome area>","on":true|false,"reply":"<breve frase>"}
+3) Eseguire una scena: {"intent":"run_scene","sceneName":"<nome esatto scena>","reply":"<breve frase>"}
+4) Elenco scene: {"intent":"list_scenes","reply":"<breve frase con elenco o nessuna scena>"}
+5) Elenco dispositivi: {"intent":"list_devices","room":"<nome area opzionale>","reply":"<breve frase>"}
+6) Elenco aree: {"intent":"list_areas","reply":"<breve frase>"}
+7) Chat generica / non chiaro: {"intent":"chat","reply":"<risposta breve e cordiale>"}
 
-Use exact names from the lists above. reply should be one short sentence the avatar will speak (e.g. "Done, I turned on the DF light in the kitchen.").`;
+Usa i nomi esatti dagli elenchi. "reply" deve essere una breve frase in italiano che l'avatar pronuncerà (es. "Fatto, ho acceso la lampada in cucina.").`;
 }
 
 export async function getSmartHomeIntent(
