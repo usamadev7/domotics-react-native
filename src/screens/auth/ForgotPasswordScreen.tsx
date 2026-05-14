@@ -4,6 +4,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, Input } from '../../components/ui';
 import { AuthLayout } from '../../components/layouts';
 import { colors, spacing, fontSize, fontFamily } from '../../theme';
+import { it } from '../../locale/it';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -35,17 +36,17 @@ const ForgotPasswordScreen: React.FC<ForgotPasswordScreenProps> = ({ navigation 
 
       {/* Header Text */}
       <View style={styles.headerContainer}>
-        <Text style={styles.title}>Forgot Password?</Text>
+        <Text style={styles.title}>{it.auth.forgotTitle}</Text>
         <Text style={styles.subtitle}>
-          No worries! Enter your email and we'll send you reset instructions
+          {it.auth.forgotSubtitle}
         </Text>
       </View>
 
       {/* Form */}
       <View style={styles.formContainer}>
         <Input
-          label="Email"
-          placeholder="Enter your email"
+          label={it.auth.email}
+          placeholder={it.auth.emailPh}
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
@@ -53,13 +54,13 @@ const ForgotPasswordScreen: React.FC<ForgotPasswordScreenProps> = ({ navigation 
           autoComplete="email"
         />
 
-        <Button title="Send Reset Link" onPress={handleResetPassword} style={styles.resetButton} />
+        <Button title={it.auth.sendReset} onPress={handleResetPassword} style={styles.resetButton} />
       </View>
 
       {/* Back to Login */}
       <View style={styles.backContainer}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Text style={styles.backText}>← Back to Sign In</Text>
+          <Text style={styles.backText}>{it.auth.backToSignIn}</Text>
         </TouchableOpacity>
       </View>
     </AuthLayout>

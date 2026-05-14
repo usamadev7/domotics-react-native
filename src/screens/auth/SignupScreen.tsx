@@ -5,6 +5,7 @@ import { Button, Input } from '../../components/ui';
 import { AuthLayout } from '../../components/layouts';
 import { colors, spacing, fontSize, fontFamily } from '../../theme';
 import { registerHuaweiUser } from '../../services/huaweiSmartApi';
+import { it } from '../../locale/it';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -33,10 +34,10 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
       navigation.navigate('Success', { type: 'signup' });
     } catch (error) {
       Alert.alert(
-        'Registration unavailable',
+        it.auth.registrationUnavailable,
         error instanceof Error
           ? error.message
-          : 'Registration API details are required to enable signup.'
+          : it.auth.registrationDetail,
       );
     }
   };
@@ -45,15 +46,15 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
     <AuthLayout>
       {/* Header Text */}
       <View style={styles.headerContainer}>
-        <Text style={styles.title}>Create Account</Text>
-        <Text style={styles.subtitle}>Join Mydomotics to control your smart home</Text>
+        <Text style={styles.title}>{it.auth.createAccount}</Text>
+        <Text style={styles.subtitle}>{it.auth.joinSubtitle}</Text>
       </View>
 
       {/* Form */}
       <View style={styles.formContainer}>
         <Input
-          label="Full Name"
-          placeholder="Enter your full name"
+          label={it.auth.fullName}
+          placeholder={it.auth.fullNamePh}
           value={fullName}
           onChangeText={setFullName}
           autoCapitalize="words"
@@ -61,8 +62,8 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
         />
 
         <Input
-          label="Email"
-          placeholder="Enter your email"
+          label={it.auth.email}
+          placeholder={it.auth.emailPh}
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
@@ -71,37 +72,39 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
         />
 
         <Input
-          label="Password"
-          placeholder="Create a password"
+          label={it.auth.password}
+          placeholder={it.auth.passwordCreatePh}
           value={password}
           onChangeText={setPassword}
           secureTextEntry={!showPassword}
           autoCapitalize="none"
           autoComplete="password"
-          rightIcon={<Text style={styles.showPasswordText}>{showPassword ? 'Hide' : 'Show'}</Text>}
+          rightIcon={<Text style={styles.showPasswordText}>{showPassword ? it.auth.hide : it.auth.show}</Text>}
           onRightIconPress={() => setShowPassword(!showPassword)}
         />
 
         <Text style={styles.termsText}>
-          By signing up, you agree to our <Text style={styles.termsLink}>Terms of Service</Text> and{' '}
-          <Text style={styles.termsLink}>Privacy Policy</Text>
+          {it.auth.termsPrefix}
+          <Text style={styles.termsLink}>{it.auth.termsOfService}</Text>
+          {it.auth.and}
+          <Text style={styles.termsLink}>{it.auth.privacyPolicy}</Text>
         </Text>
 
-        <Button title="Create Account" onPress={handleSignup} style={styles.signupButton} />
+        <Button title={it.auth.createAccountBtn} onPress={handleSignup} style={styles.signupButton} />
       </View>
 
       {/* Divider */}
       <View style={styles.dividerContainer}>
         <View style={styles.divider} />
-        <Text style={styles.dividerText}>or</Text>
+        <Text style={styles.dividerText}>{it.auth.or}</Text>
         <View style={styles.divider} />
       </View>
 
       {/* Login Link */}
       <View style={styles.loginContainer}>
-        <Text style={styles.loginText}>Already have an account? </Text>
+        <Text style={styles.loginText}>{it.auth.alreadyAccount}</Text>
         <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-          <Text style={styles.loginLink}>Sign In</Text>
+          <Text style={styles.loginLink}>{it.auth.signIn}</Text>
         </TouchableOpacity>
       </View>
     </AuthLayout>

@@ -13,6 +13,7 @@ import {
   syncHuaweiGatewayAreasAndBulbs,
 } from '../../services/huaweiSmartApi';
 import AgentGenderSelector from '../../components/agent/AgentGenderSelector';
+import { it } from '../../locale/it';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -38,7 +39,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const handleLogin = async () => {
     const normalizedUserName = userName.trim();
     if (!normalizedUserName || !password.trim()) {
-      Alert.alert('Missing details', 'Please enter username and password.');
+      Alert.alert(it.auth.missingDetails, it.auth.enterUserPass);
       return;
     }
 
@@ -79,7 +80,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       }
     } catch (error) {
       console.error('Login failed:', error);
-      Alert.alert('Login failed', error instanceof Error ? error.message : 'Please try again.');
+      Alert.alert(it.auth.loginFailed, error instanceof Error ? error.message : it.auth.tryAgain);
     } finally {
       setIsSubmitting(false);
     }
@@ -89,8 +90,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     <AuthLayout>
       {/* Welcome Text */}
       <View style={styles.headerContainer}>
-        <Text style={styles.title}>Welcome Back</Text>
-        <Text style={styles.subtitle}>Sign in to manage your smart home</Text>
+        <Text style={styles.title}>{it.auth.welcomeBack}</Text>
+        <Text style={styles.subtitle}>{it.auth.signInSubtitle}</Text>
       </View>
 
       <AgentGenderSelector />
@@ -98,8 +99,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       {/* Form */}
       <View style={styles.formCard}>
         <Input
-          label="Username"
-          placeholder="Enter your username"
+          label={it.auth.username}
+          placeholder={it.auth.usernamePh}
           value={userName}
           onChangeText={setUserName}
           keyboardType="default"
@@ -108,14 +109,14 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
         />
 
         <Input
-          label="Password"
-          placeholder="Enter your password"
+          label={it.auth.password}
+          placeholder={it.auth.passwordPh}
           value={password}
           onChangeText={setPassword}
           secureTextEntry={!showPassword}
           autoCapitalize="none"
           autoComplete="password"
-          rightIcon={<Text style={styles.showPasswordText}>{showPassword ? 'Hide' : 'Show'}</Text>}
+          rightIcon={<Text style={styles.showPasswordText}>{showPassword ? it.auth.hide : it.auth.show}</Text>}
           onRightIconPress={() => setShowPassword(!showPassword)}
         />
 
@@ -123,11 +124,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
           onPress={() => navigation.navigate('ForgotPassword')}
           style={styles.forgotPasswordButton}
         >
-          <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+          <Text style={styles.forgotPasswordText}>{it.auth.forgotPassword}</Text>
         </TouchableOpacity>
 
         <Button
-          title="Sign In"
+          title={it.auth.signIn}
           onPress={handleLogin}
           style={styles.loginButton}
           loading={isSubmitting}
@@ -137,15 +138,15 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       {/* Divider */}
       <View style={styles.dividerContainer}>
         <View style={styles.divider} />
-        <Text style={styles.dividerText}>or</Text>
+        <Text style={styles.dividerText}>{it.auth.or}</Text>
         <View style={styles.divider} />
       </View>
 
       {/* Sign Up Link */}
       <View style={styles.signupContainer}>
-        <Text style={styles.signupText}>Don't have an account? </Text>
+        <Text style={styles.signupText}>{it.auth.noAccount}</Text>
         <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
-          <Text style={styles.signupLink}>Sign Up</Text>
+          <Text style={styles.signupLink}>{it.auth.signUp}</Text>
         </TouchableOpacity>
       </View>
     </AuthLayout>

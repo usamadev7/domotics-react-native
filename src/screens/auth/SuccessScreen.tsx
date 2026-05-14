@@ -4,6 +4,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
 import { Button } from '../../components/ui';
 import { colors, spacing, fontSize, fontFamily } from '../../theme';
+import { it } from '../../locale/it';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -25,23 +26,23 @@ const SuccessScreen: React.FC<SuccessScreenProps> = ({ navigation, route }) => {
       case 'signup':
         return {
           icon: '✅',
-          title: 'Account Created!',
-          message: 'Your Mydomotics account has been created successfully',
-          buttonText: 'Get Started',
+          title: it.auth.successSignupTitle,
+          message: it.auth.successSignupMsg,
+          buttonText: it.auth.getStarted,
         };
       case 'reset':
         return {
           icon: '📧',
-          title: 'Check Your Email',
-          message: "We've sent password reset instructions to your email address",
-          buttonText: 'Back to Sign In',
+          title: it.auth.successResetTitle,
+          message: it.auth.successResetMsg,
+          buttonText: it.auth.successResetBtn,
         };
       default:
         return {
           icon: '✨',
-          title: 'Success!',
-          message: 'Your action was completed successfully',
-          buttonText: 'Continue',
+          title: it.auth.successDefaultTitle,
+          message: it.auth.successDefaultMsg,
+          buttonText: it.auth.continue,
         };
     }
   };
